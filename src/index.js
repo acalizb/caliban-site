@@ -1,3 +1,5 @@
+import { ANNOUNCEMENTS } from "./announcements.js";
+
 // calibán de las letras: a plain website that mirrors the Substack feed.
 // Substack stays the place to write; this site reads /feed and re-renders it.
 
@@ -15,6 +17,17 @@ export default {
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const feedUrl = (env && env.FEED_URL) || `${SUBSTACK}/feed`;
 
+    if (request.method === "POST" && path === "/mensajes") {
+      return postMessage(request, env, ctx, feedUrl);
+    }
+    if (path === "/mensajes" || path === "/anuncios") {
+      const feed = await getFeed(feedUrl, ctx).catch(() => null);
+      const siteTitle = feed?.title || "calibán de las letras";
+      if (path === "/anuncios") return page(siteTitle, "anuncios", announcementsBody(), feed);
+      const rows = await getMessages(env, "guestbook");
+      const intro = `<p>deja un mensaje, un saludo o una respuesta. los mensajes aparecen de inmediato.</p>`;
+      return page(siteTitle, "mensajes", intro + commentsHtml("guestbook", rows, "/mensajes", url.searchParams.get("e")), feed);
+    }
     if (path === "/feed" || path === "/rss") {
       return Response.redirect(`${SUBSTACK}/feed`, 302);
     }
@@ -37,7 +50,7 @@ export default {
     const m = path.match(/^\/p\/([a-z0-9-]+)$/i);
     if (m) {
       const post = feed.items.find((i) => i.slug === m[1]);
-      if (post) return page(feed.title, post.title, await postBody(post), feed);
+      if (post) return page(feed.title, post.title, await postBody(post, env, url), feed);
     }
     return page(feed.title, "not found",
       `<p>nothing here. <a href="/">back to the writings</a>.</p>`, feed, 404);
@@ -115,6 +128,101 @@ function fmtDate(d) {
   return isNaN(d) ? "" : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
+// ---------- messages (D1) ----------
+
+let schemaReady = null;
+async function getDb(env) {
+  if (!schemaReady) {
+    schemaReady = env.DB.batch([
+      env.DB.prepare("CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, ip_hash TEXT)"),
+      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_messages_scope ON messages (scope, created_at)"),
+    ]).catch((e) => { schemaReady = null; throw e; });
+  }
+  await schemaReady;
+  return env.DB;
+}
+
+async function getMessages(env, scope) {
+  try {
+    const d = await getDb(env);
+    const r = await d.prepare("SELECT name, body, created_at FROM messages WHERE scope = ? ORDER BY created_at DESC LIMIT 100").bind(scope).all();
+    return r.results || [];
+  } catch {
+    return [];
+  }
+}
+
+async function sha(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text + "|caliban"));
+  return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function postMessage(request, env, ctx, feedUrl) {
+  const url = new URL(request.url);
+  const form = await request.formData().catch(() => null);
+  const get = (k) => String((form && form.get(k)) || "");
+  let back = get("back");
+  if (!/^\/(mensajes|p\/[a-z0-9-]{1,120})$/i.test(back)) back = "/mensajes";
+  const to = (suffix) => Response.redirect(`${url.origin}${back}${suffix}`, 303);
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== url.origin) return new Response("forbidden", { status: 403 });
+  if (get("website")) return to(""); // honeypot filled: pretend it worked
+  const name = get("name").trim().replace(/\s+/g, " ").slice(0, 60);
+  const body = get("body").trim().slice(0, 2000);
+  const scope = get("scope");
+  if (!name || !body) return to("?e=vacio#comentarios");
+  if ((body.match(/https?:\/\//gi) || []).length > 2) return to("?e=enlaces#comentarios");
+  if (scope !== "guestbook") {
+    const m = scope.match(/^p:([a-z0-9-]{1,120})$/i);
+    const feed = await getFeed(feedUrl, ctx).catch(() => null);
+    if (!m || !feed || !feed.items.some((i) => i.slug === m[1])) return to("?e=vacio#comentarios");
+  }
+  const d = await getDb(env);
+  const hash = await sha(request.headers.get("CF-Connecting-IP") || "?");
+  const now = Date.now();
+  const recent = await d.prepare("SELECT COUNT(*) AS n FROM messages WHERE ip_hash = ? AND created_at > ?").bind(hash, now - 10 * 60 * 1000).first();
+  const day = await d.prepare("SELECT COUNT(*) AS n FROM messages WHERE ip_hash = ? AND created_at > ?").bind(hash, now - 24 * 60 * 60 * 1000).first();
+  if ((recent?.n || 0) >= 3 || (day?.n || 0) >= 20) return to("?e=rapido#comentarios");
+  await d.prepare("INSERT INTO messages (scope, name, body, created_at, ip_hash) VALUES (?, ?, ?, ?, ?)").bind(scope, name, body, now, hash).run();
+  return to("#comentarios");
+}
+
+const NOTICES = {
+  vacio: "escribe tu nombre y un mensaje.",
+  enlaces: "máximo dos enlaces por mensaje.",
+  rapido: "demasiados mensajes seguidos. intenta de nuevo más tarde.",
+};
+
+function commentsHtml(scope, rows, back, err) {
+  const notice = err && NOTICES[err] ? `<p class="notice">${NOTICES[err]}</p>` : "";
+  const list = rows.length
+    ? rows.map((r) => `<div class="msg"><p class="meta"><b>${esc(r.name)}</b> · ${fmtDate(new Date(r.created_at))}</p><p>${esc(r.body).replace(/\r?\n/g, "<br>")}</p></div>`).join("\n")
+    : `<p class="meta">todavía no hay mensajes.</p>`;
+  return `
+<section id="comentarios">
+${scope === "guestbook" ? "" : "<h2>comentarios</h2>"}
+${notice}
+<form method="post" action="/mensajes">
+<input type="hidden" name="scope" value="${esc(scope)}">
+<input type="hidden" name="back" value="${esc(back)}">
+<p><label>nombre<br><input name="name" maxlength="60" required></label></p>
+<p><label>mensaje<br><textarea name="body" rows="5" maxlength="2000" required></textarea></label></p>
+<div class="hp" aria-hidden="true"><label>website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<p><button type="submit">enviar</button></p>
+</form>
+${list}
+</section>`;
+}
+
+function announcementsBody() {
+  if (!ANNOUNCEMENTS.length) {
+    return `<p>todavía no hay anuncios. para enterarte de lo nuevo, suscríbete en <a href="${SUBSTACK}">substack</a>.</p>`;
+  }
+  return ANNOUNCEMENTS.map((a) =>
+    `<div class="msg"><h3>${esc(a.title)}</h3><p class="meta">${esc(a.date)}</p>${a.body}</div>`
+  ).join("\n");
+}
+
 // ---------- pages ----------
 
 function indexBody(feed) {
@@ -131,14 +239,17 @@ ${list}
 </ol>`;
 }
 
-async function postBody(post) {
+async function postBody(post, env, url) {
   const content = await cleanContent(post.html);
+  const rows = await getMessages(env, `p:${post.slug}`);
+  const comments = commentsHtml(`p:${post.slug}`, rows, `/p/${post.slug}`, url.searchParams.get("e"));
   return `
 <p class="meta">${fmtDate(post.date)}${post.subtitle ? ` · <i>${esc(post.subtitle.toLowerCase())}</i>` : ""}</p>
 <article>
 ${content}
 </article>
-<p class="meta">— <a href="${esc(post.link)}">read on substack</a> · <a href="/">all writings</a></p>`;
+<p class="meta">— <a href="${esc(post.link)}">read on substack</a> · <a href="${esc(post.link)}/comments">comentarios en substack</a> · <a href="/">all writings</a></p>
+${comments}`;
 }
 
 // Strip Substack's widgets and make links point at this site.
@@ -232,6 +343,13 @@ article figure { margin: 18px 0; }
 article figcaption { font-size: 14px; text-align: center; }
 article blockquote { margin: 12px 0; padding-left: 14px; border-left: 4px double var(--green); }
 article hr { border: 0; border-top: 3px double var(--red); margin: 22px 0; }
+.msg { border-top: 3px double var(--red); padding-top: 6px; margin-top: 14px; }
+.msg h3 { color: var(--red); margin: 4px 0; }
+.notice { color: var(--red); font-style: italic; }
+form input, form textarea { font: inherit; width: 100%; box-sizing: border-box; background: #e8e8e8; border: 2px solid var(--green); padding: 4px 6px; color: var(--ink); }
+form button { font: inherit; background: var(--red); color: #e8e8e8; border: 2px solid var(--ink); padding: 3px 16px; cursor: pointer; }
+form button:hover { background: var(--green); }
+.hp { position: absolute; left: -9999px; height: 0; overflow: hidden; }
 .footnote, .footnote-content { font-size: 14px; }
 footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 @media (max-width: 600px) {
@@ -258,6 +376,8 @@ footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 <div class="cols">
 <nav class="side">
 <a href="/">writings</a>
+<a href="/anuncios">anuncios</a>
+<a href="/mensajes">mensajes</a>
 <a href="/about">about</a>
 <a href="${SUBSTACK}">substack</a>
 </nav>

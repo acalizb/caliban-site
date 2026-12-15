@@ -2,5 +2,8 @@
   "name": "caliban",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public" }
+  "assets": { "directory": "./public" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "caliban-messages", "database_id": "cceb0b7e-9c0a-4f41-8c3a-42d25b89fdfb" }
+  ]
 }
