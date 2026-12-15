@@ -1,5 +1,5 @@
 {
-  "name": "caliban-site",
+  "name": "caliban",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01"
 }
