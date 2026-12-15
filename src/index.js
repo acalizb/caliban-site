@@ -186,7 +186,7 @@ function page(siteTitle, title, body, feed, status = 200) {
 <link rel="alternate" type="application/rss+xml" title="${esc(siteTitle)}" href="${SUBSTACK}/feed">
 <style>
 :root { --paper: #d9d9d9; --ink: #1d1a17; --red: #9b1c2e; --green: #3f5a48; }
-html { background-color: #d9d9d9; background-image: var(--grain); }
+html { background-color: #d9d9d9; }
 :root {
   --grain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .2 1.3 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --stain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .4 0 0 0 0 .4 .9 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
@@ -204,8 +204,7 @@ a:hover { color: var(--green); }
 .bar { height: 24px; margin: 0 -24px; filter: url(#rough);
   background: linear-gradient(var(--ink) 0 3px, var(--green) 3px 10px, var(--ink) 10px 12px, var(--green) 12px 19px, var(--ink) 19px 22px, transparent 22px); }
 .bar.b { transform: scaleY(-1); }
-.scroll { height: 20px; margin: 0 -2px; border-top: 3px solid var(--red); border-bottom: 3px solid var(--red);
-  background: var(--scroll) repeat-x center; filter: url(#rough); }
+.scroll { height: 0; margin: 0 -2px; border-top: 7px double var(--red); }
 .head { text-align: center; padding: 14px 12px 16px; }
 .head h1 { font-size: 32px; font-weight: bold; color: var(--red); margin: 0 0 6px; letter-spacing: .5px; }
 .head h1 a { color: var(--red); text-decoration: none; }
@@ -258,7 +257,6 @@ footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 <a href="/">writings</a>
 <a href="/about">about</a>
 <a href="${SUBSTACK}">substack</a>
-<a href="${SUBSTACK}/feed">rss</a>
 </nav>
 <main class="main">
 ${title && title !== "about" ? `<h2 style="margin-top:0">${esc(title.toLowerCase())}</h2>` : ""}
