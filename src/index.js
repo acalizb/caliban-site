@@ -185,8 +185,8 @@ function page(siteTitle, title, body, feed, status = 200) {
 <meta name="description" content="${esc(feed?.description || "")}">
 <link rel="alternate" type="application/rss+xml" title="${esc(siteTitle)}" href="${SUBSTACK}/feed">
 <style>
-:root { --paper: #e0e0e0; --ink: #1d1a17; --red: #9b1c2e; --green: #3f5a48; }
-html { background-color: #c8c8c8; background-image: var(--grain); }
+:root { --paper: #d9d9d9; --ink: #1d1a17; --red: #9b1c2e; --green: #3f5a48; }
+html { background-color: #d9d9d9; background-image: var(--grain); }
 :root {
   --grain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .2 1.3 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   --stain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .4 0 0 0 0 .4 .9 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
@@ -197,7 +197,7 @@ a { color: var(--red); }
 a:visited { color: #7a1c2c; }
 a:hover { color: var(--green); }
 .frame { position: relative; width: 720px; max-width: 94%; margin: 0 auto; padding: 0 24px;
-  background-color: var(--paper); background-image: var(--grain), var(--stain); }
+  background-color: var(--paper); background-image: var(--grain); }
 .edge { position: absolute; top: 0; bottom: 0; width: 22px; filter: url(#rough);
   background: repeating-linear-gradient(90deg, var(--ink) 0 3px, var(--green) 3px 10px, var(--ink) 10px 12px, var(--green) 12px 19px, var(--ink) 19px 22px); }
 .edge.l { left: 0; } .edge.r { right: 0; }
