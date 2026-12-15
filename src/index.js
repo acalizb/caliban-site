@@ -122,7 +122,8 @@ function indexBody(feed) {
     `<li><a href="/p/${esc(i.slug)}"><i>${esc(i.title.toLowerCase())}</i></a> <span class="date">— ${fmtDate(i.date)}</span></li>`
   ).join("\n");
   return `
-<p>${esc((feed.description || "").toLowerCase())}</p>
+<p class="hero"><img src="/codex.jpg" alt="" width="990" height="516"></p>
+<p class="center">${esc((feed.description || "").toLowerCase())}</p>
 <p>welcome. below are my writings, newest first. they're also sent out on <a href="${SUBSTACK}">substack</a>, where you can subscribe.</p>
 <h2>writings</h2>
 <ol reversed>
@@ -183,44 +184,70 @@ function page(siteTitle, title, body, feed, status = 200) {
 <title>${esc(docTitle.toLowerCase())}</title>
 <meta name="description" content="${esc(feed?.description || "")}">
 <link rel="alternate" type="application/rss+xml" title="${esc(siteTitle)}" href="${SUBSTACK}/feed">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <style>
-:root { --bg: #d9d9d9; --fg: #000; --dim: #555; }
-html { background: var(--bg); color: var(--fg); }
-body { font-family: "EB Garamond", Garamond, Georgia, serif; font-size: 17px; line-height: 1.5;
-  max-width: 46rem; margin: 2rem auto 4rem; padding: 0 1.25rem; }
-header .top { font-size: .9rem; color: var(--dim); margin: 0 0 1.25rem; }
-h1 { font-weight: 400; font-size: 2.1rem; margin: 0 0 1rem; }
-h1 a { text-decoration: none; }
-h2 { font-weight: 400; font-size: 1.4rem; margin: 2rem 0 .75rem 1.25rem; }
-a { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
-a:hover { color: var(--dim); }
-ol { padding-left: 2.5rem; }
-li { margin: .15rem 0; }
-.date, .meta { color: var(--dim); font-size: .9rem; }
-nav { font-size: .95rem; margin-bottom: 1.5rem; }
-article { margin: 1.5rem 0; }
-article h1, article h2, article h3 { font-weight: 600; margin-left: 0; }
-article img { max-width: 100%; height: auto; display: block; margin: 1rem auto; }
-article figure { margin: 1.5rem 0; }
-article figcaption { color: var(--dim); font-size: .9rem; text-align: center; }
-article blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 1px solid var(--dim); }
-article hr { border: 0; border-top: 1px solid #555; margin: 2rem 0; }
-.footnote, .footnote-content { font-size: .9rem; }
-footer { margin-top: 3rem; font-size: .9rem; color: var(--dim); }
+html { background: #d9d9d9; }
+body { font-family: "Times New Roman", Times, serif; font-size: 16px; line-height: 1.35; color: #000; margin: 0; padding: 10px 0 30px; }
+a { color: #0000cc; }
+a:visited { color: #551a8b; }
+.frame { width: 720px; max-width: 94%; margin: 0 auto; background: #fff;
+  border-left: 8px double #000080; border-right: 8px double #000080; }
+.bar { height: 22px; background: #000080; }
+.yel { height: 20px; background: #ffff99; }
+.head { text-align: center; padding: 14px 12px 16px; }
+.head h1 { font-size: 30px; font-weight: bold; color: #000080; margin: 0 0 6px; }
+.head h1 a { color: #000080; text-decoration: none; }
+.head .sub { font-size: 15px; margin: 0; }
+.cols { display: flex; }
+.side { width: 150px; flex: none; text-align: center; font-size: 15px; border-right: 8px solid #ffff99; padding: 10px 0; }
+.side a { display: block; padding: 26px 6px; }
+.main { flex: 1; min-width: 0; padding: 14px 18px 24px; }
+.main h2 { font-size: 22px; font-weight: bold; color: #000080; margin: 18px 0 8px; }
+.hero { margin: 0 0 12px; text-align: center; }
+.hero img { max-width: 100%; height: auto; }
+.center { text-align: center; }
+ol { padding-left: 2.2rem; }
+li { margin: 4px 0; }
+.date, .meta { font-size: 14px; color: #333; }
+article { margin: 14px 0; }
+article h1, article h2, article h3 { font-weight: bold; color: #000080; }
+article img { max-width: 100%; height: auto; display: block; margin: 14px auto; }
+article figure { margin: 18px 0; }
+article figcaption { font-size: 14px; text-align: center; }
+article blockquote { margin: 12px 0; padding-left: 14px; border-left: 3px solid #000080; }
+article hr { border: 0; border-top: 1px solid #000080; margin: 22px 0; }
+.footnote, .footnote-content { font-size: 14px; }
+footer { text-align: center; font-size: 13px; padding: 10px; }
+@media (max-width: 600px) {
+  .cols { display: block; }
+  .side { width: auto; border-right: 0; border-bottom: 8px solid #ffff99; padding: 4px 0; }
+  .side a { display: inline-block; padding: 8px 10px; }
+}
 </style>
 </head>
 <body>
-<header>
+<div class="frame">
+<div class="bar"></div>
+<div class="yel"></div>
+<div class="head">
 <h1><a href="/">${esc(siteTitle.toLowerCase())}</a></h1>
-<nav><a href="/">writings</a> · <a href="/about">about</a> · <a href="${SUBSTACK}">substack</a> · <a href="${SUBSTACK}/feed">rss</a></nav>
-</header>
-<main>
-${title && title !== "about" ? `<h2 style="margin-left:0">${esc(title.toLowerCase())}</h2>` : ""}
+<p class="sub">${esc((feed?.description || "").toLowerCase())}</p>
+</div>
+<div class="yel"></div>
+<div class="cols">
+<nav class="side">
+<a href="/">writings</a>
+<a href="/about">about</a>
+<a href="${SUBSTACK}">substack</a>
+<a href="${SUBSTACK}/feed">rss</a>
+</nav>
+<main class="main">
+${title && title !== "about" ? `<h2 style="margin-top:0">${esc(title.toLowerCase())}</h2>` : ""}
 ${body}
 </main>
+</div>
+<div class="yel"></div>
+<div class="bar"></div>
+</div>
 <footer>— calibán de las letras</footer>
 </body>
 </html>`;
