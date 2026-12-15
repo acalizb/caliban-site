@@ -185,16 +185,16 @@ function page(siteTitle, title, body, feed, status = 200) {
 <meta name="description" content="${esc(feed?.description || "")}">
 <link rel="alternate" type="application/rss+xml" title="${esc(siteTitle)}" href="${SUBSTACK}/feed">
 <style>
-:root { --paper: #eadfc4; --ink: #1d1a17; --red: #9b1c2e; --green: #3f5a48; }
-html { background-color: #d3d0c9; background-image: var(--grain); }
+:root { --paper: #e0e0e0; --ink: #1d1a17; --red: #9b1c2e; --green: #3f5a48; }
+html { background-color: #c8c8c8; background-image: var(--grain); }
 :root {
-  --grain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .16 0 0 0 0 .1 1.3 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --stain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .12 .9 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .2 1.3 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --stain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .4 0 0 0 0 .4 .9 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
   --scroll: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20'%3E%3Cpath d='M1 15 C1 4 14 4 14 10 C14 14 8 14 8 10 C8 8 11 8 11 10' fill='none' stroke='%231d1a17' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 body { font-family: "Times New Roman", Times, serif; font-size: 16px; line-height: 1.4; color: var(--ink); margin: 0; padding: 14px 0 34px; }
 a { color: var(--red); }
-a:visited { color: #6b1a3a; }
+a:visited { color: #7a1c2c; }
 a:hover { color: var(--green); }
 .frame { position: relative; width: 720px; max-width: 94%; margin: 0 auto; padding: 0 24px;
   background-color: var(--paper); background-image: var(--grain), var(--stain); }
@@ -216,13 +216,13 @@ a:hover { color: var(--green); }
 .main { flex: 1; min-width: 0; padding: 14px 18px 24px; }
 .main h2 { font-size: 22px; font-weight: bold; color: var(--red); margin: 18px 0 8px; }
 .hero { margin: 0 0 12px; text-align: center; }
-.cap { font-size: 13px; font-style: italic; text-align: center; color: #7a6c5a; margin: -4px 0 16px; }
-.cap a { color: #8a3a45; }
+.cap { font-size: 13px; font-style: italic; text-align: center; color: #777; margin: -4px 0 16px; }
+.cap a { color: #8a2a38; }
 .hero img { max-width: 100%; height: auto; border: 3px solid var(--ink); box-sizing: border-box; mix-blend-mode: multiply; }
 ol { padding-left: 2.2rem; }
 li { margin: 4px 0; }
 li::marker { color: var(--green); font-weight: bold; }
-.date, .meta { font-size: 14px; color: #4a3f33; }
+.date, .meta { font-size: 14px; color: #444; }
 article { margin: 14px 0; }
 article h1, article h2, article h3 { font-weight: bold; color: var(--red); }
 article img { max-width: 100%; height: auto; display: block; margin: 14px auto; mix-blend-mode: multiply; }
@@ -231,7 +231,7 @@ article figcaption { font-size: 14px; text-align: center; }
 article blockquote { margin: 12px 0; padding-left: 14px; border-left: 4px double var(--green); }
 article hr { border: 0; border-top: 3px double var(--red); margin: 22px 0; }
 .footnote, .footnote-content { font-size: 14px; }
-footer { text-align: center; font-size: 13px; padding: 12px; color: #4a3f33; }
+footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 @media (max-width: 600px) {
   .frame { padding: 0 20px; }
   .bar { margin: 0 -20px; }
