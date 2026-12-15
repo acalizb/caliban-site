@@ -197,7 +197,7 @@ a { color: var(--red); }
 a:visited { color: #7a1c2c; }
 a:hover { color: var(--green); }
 .frame { position: relative; width: 720px; max-width: 94%; margin: 0 auto; padding: 0 24px;
-  background-color: var(--paper); background-image: var(--grain); }
+  background-color: var(--paper); }
 .edge { position: absolute; top: 0; bottom: 0; width: 22px; filter: url(#rough);
   background: repeating-linear-gradient(90deg, var(--ink) 0 3px, var(--green) 3px 10px, var(--ink) 10px 12px, var(--green) 12px 19px, var(--ink) 19px 22px); }
 .edge.l { left: 0; } .edge.r { right: 0; }
