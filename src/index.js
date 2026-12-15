@@ -184,6 +184,9 @@ function page(siteTitle, title, body, feed, status = 200) {
 <title>${esc(docTitle.toLowerCase())}</title>
 <meta name="description" content="${esc(feed?.description || "")}">
 <link rel="alternate" type="application/rss+xml" title="${esc(siteTitle)}" href="${SUBSTACK}/feed">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
 <style>
 :root { --paper: #d9d9d9; --ink: #1d1a17; --red: #9b1c2e; --green: #3f5a48; }
 html { background-color: #d9d9d9; }
@@ -192,7 +195,7 @@ html { background-color: #d9d9d9; }
   --stain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .4 0 0 0 0 .4 .9 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
   --scroll: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20'%3E%3Cpath d='M1 15 C1 4 14 4 14 10 C14 14 8 14 8 10 C8 8 11 8 11 10' fill='none' stroke='%231d1a17' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
 }
-body { font-family: "Times New Roman", Times, serif; font-size: 16px; line-height: 1.4; color: var(--ink); margin: 0; padding: 14px 0 34px; }
+body { font-family: "EB Garamond", Garamond, Georgia, serif; font-size: 18px; line-height: 1.4; color: var(--ink); margin: 0; padding: 14px 0 34px; }
 a { color: var(--red); }
 a:visited { color: #7a1c2c; }
 a:hover { color: var(--green); }
