@@ -123,7 +123,7 @@ function indexBody(feed) {
   ).join("\n");
   return `
 <p class="hero"><img src="/codex.jpg" alt="" width="990" height="516"></p>
-<p class="cap">un sacrificio (pozole) en honor al Movimiento — image <a href="https://www.uwosh.edu/faculty_staff/cortes/classes/Spring%202011/364/Codice%20Borgia/Codice%20Borgia.pdf">from the borgia codex</a></p>
+<p class="cap">un sacrificio (pozole) en honor al Movimiento — <a href="https://www.uwosh.edu/faculty_staff/cortes/classes/Spring%202011/364/Codice%20Borgia/Codice%20Borgia.pdf">del códice borgia</a></p>
 <p>welcome. below are my writings, newest first. they're also sent out on <a href="${SUBSTACK}">substack</a>, where you can subscribe.</p>
 <h2>writings</h2>
 <ol reversed>
