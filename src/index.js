@@ -123,7 +123,7 @@ function indexBody(feed) {
   ).join("\n");
   return `
 <p class="hero"><img src="/codex.jpg" alt="" width="990" height="516"></p>
-<p class="center">${esc((feed.description || "").toLowerCase())}</p>
+<p class="cap">un sacrificio (pozole) en honor al Movimiento — image <a href="https://www.uwosh.edu/faculty_staff/cortes/classes/Spring%202011/364/Codice%20Borgia/Codice%20Borgia.pdf">from the borgia codex</a></p>
 <p>welcome. below are my writings, newest first. they're also sent out on <a href="${SUBSTACK}">substack</a>, where you can subscribe.</p>
 <h2>writings</h2>
 <ol reversed>
@@ -185,54 +185,74 @@ function page(siteTitle, title, body, feed, status = 200) {
 <meta name="description" content="${esc(feed?.description || "")}">
 <link rel="alternate" type="application/rss+xml" title="${esc(siteTitle)}" href="${SUBSTACK}/feed">
 <style>
-html { background: #d9d9d9; }
-body { font-family: "Times New Roman", Times, serif; font-size: 16px; line-height: 1.35; color: #000; margin: 0; padding: 10px 0 30px; }
-a { color: #0000cc; }
-a:visited { color: #551a8b; }
-.frame { width: 720px; max-width: 94%; margin: 0 auto; background: #fff;
-  border-left: 8px double #000080; border-right: 8px double #000080; }
-.bar { height: 22px; background: #000080; }
-.yel { height: 20px; background: #ffff99; }
+:root { --paper: #eadfc4; --ink: #1d1a17; --red: #9b1c2e; --green: #3f5a48; }
+html { background-color: #d3d0c9; background-image: var(--grain); }
+:root {
+  --grain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .22 0 0 0 0 .16 0 0 0 0 .1 1.3 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --stain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='700' height='700'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.008' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .12 .9 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  --scroll: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='20'%3E%3Cpath d='M1 15 C1 4 14 4 14 10 C14 14 8 14 8 10 C8 8 11 8 11 10' fill='none' stroke='%231d1a17' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+body { font-family: "Times New Roman", Times, serif; font-size: 16px; line-height: 1.4; color: var(--ink); margin: 0; padding: 14px 0 34px; }
+a { color: var(--red); }
+a:visited { color: #6b1a3a; }
+a:hover { color: var(--green); }
+.frame { position: relative; width: 720px; max-width: 94%; margin: 0 auto; padding: 0 24px;
+  background-color: var(--paper); background-image: var(--grain), var(--stain); }
+.edge { position: absolute; top: 0; bottom: 0; width: 22px; filter: url(#rough);
+  background: repeating-linear-gradient(90deg, var(--ink) 0 3px, var(--green) 3px 10px, var(--ink) 10px 12px, var(--green) 12px 19px, var(--ink) 19px 22px); }
+.edge.l { left: 0; } .edge.r { right: 0; }
+.bar { height: 24px; margin: 0 -24px; filter: url(#rough);
+  background: linear-gradient(var(--ink) 0 3px, var(--green) 3px 10px, var(--ink) 10px 12px, var(--green) 12px 19px, var(--ink) 19px 22px, transparent 22px); }
+.bar.b { transform: scaleY(-1); }
+.scroll { height: 20px; margin: 0 -2px; border-top: 3px solid var(--red); border-bottom: 3px solid var(--red);
+  background: var(--scroll) repeat-x center; filter: url(#rough); }
 .head { text-align: center; padding: 14px 12px 16px; }
-.head h1 { font-size: 30px; font-weight: bold; color: #000080; margin: 0 0 6px; }
-.head h1 a { color: #000080; text-decoration: none; }
-.head .sub { font-size: 15px; margin: 0; }
+.head h1 { font-size: 32px; font-weight: bold; color: var(--red); margin: 0 0 6px; letter-spacing: .5px; }
+.head h1 a { color: var(--red); text-decoration: none; }
+.head .sub { font-size: 16px; margin: 0; font-style: italic; }
 .cols { display: flex; }
-.side { width: 150px; flex: none; text-align: center; font-size: 15px; border-right: 8px solid #ffff99; padding: 10px 0; }
+.side { width: 150px; flex: none; text-align: center; font-size: 16px; border-right: 7px double var(--red); padding: 10px 0; }
 .side a { display: block; padding: 26px 6px; }
 .main { flex: 1; min-width: 0; padding: 14px 18px 24px; }
-.main h2 { font-size: 22px; font-weight: bold; color: #000080; margin: 18px 0 8px; }
+.main h2 { font-size: 22px; font-weight: bold; color: var(--red); margin: 18px 0 8px; }
 .hero { margin: 0 0 12px; text-align: center; }
-.hero img { max-width: 100%; height: auto; }
-.center { text-align: center; }
+.cap { font-size: 13px; font-style: italic; text-align: center; color: #7a6c5a; margin: -4px 0 16px; }
+.cap a { color: #8a3a45; }
+.hero img { max-width: 100%; height: auto; border: 3px solid var(--ink); box-sizing: border-box; mix-blend-mode: multiply; }
 ol { padding-left: 2.2rem; }
 li { margin: 4px 0; }
-.date, .meta { font-size: 14px; color: #333; }
+li::marker { color: var(--green); font-weight: bold; }
+.date, .meta { font-size: 14px; color: #4a3f33; }
 article { margin: 14px 0; }
-article h1, article h2, article h3 { font-weight: bold; color: #000080; }
-article img { max-width: 100%; height: auto; display: block; margin: 14px auto; }
+article h1, article h2, article h3 { font-weight: bold; color: var(--red); }
+article img { max-width: 100%; height: auto; display: block; margin: 14px auto; mix-blend-mode: multiply; }
 article figure { margin: 18px 0; }
 article figcaption { font-size: 14px; text-align: center; }
-article blockquote { margin: 12px 0; padding-left: 14px; border-left: 3px solid #000080; }
-article hr { border: 0; border-top: 1px solid #000080; margin: 22px 0; }
+article blockquote { margin: 12px 0; padding-left: 14px; border-left: 4px double var(--green); }
+article hr { border: 0; border-top: 3px double var(--red); margin: 22px 0; }
 .footnote, .footnote-content { font-size: 14px; }
-footer { text-align: center; font-size: 13px; padding: 10px; }
+footer { text-align: center; font-size: 13px; padding: 12px; color: #4a3f33; }
 @media (max-width: 600px) {
+  .frame { padding: 0 20px; }
+  .bar { margin: 0 -20px; }
+  .edge { width: 18px; }
   .cols { display: block; }
-  .side { width: auto; border-right: 0; border-bottom: 8px solid #ffff99; padding: 4px 0; }
+  .side { width: auto; border-right: 0; border-bottom: 7px double var(--red); padding: 4px 0; }
   .side a { display: inline-block; padding: 8px 10px; }
+  .main { padding: 12px 4px 20px; }
 }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-2%" y="-10%" width="104%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="5"/></filter></svg>
 <div class="frame">
+<div class="edge l"></div><div class="edge r"></div>
 <div class="bar"></div>
-<div class="yel"></div>
 <div class="head">
 <h1><a href="/">${esc(siteTitle.toLowerCase())}</a></h1>
 <p class="sub">${esc((feed?.description || "").toLowerCase())}</p>
 </div>
-<div class="yel"></div>
+<div class="scroll"></div>
 <div class="cols">
 <nav class="side">
 <a href="/">writings</a>
@@ -245,8 +265,8 @@ ${title && title !== "about" ? `<h2 style="margin-top:0">${esc(title.toLowerCase
 ${body}
 </main>
 </div>
-<div class="yel"></div>
-<div class="bar"></div>
+<div class="scroll"></div>
+<div class="bar b"></div>
 </div>
 <footer>— calibán de las letras</footer>
 </body>
