@@ -5,8 +5,8 @@ const SUBSTACK = "https://acaliz.substack.com";
 const CACHE_SECONDS = 600; // new posts show up within ~10 minutes
 
 const ABOUT_HTML = `
-<p>this is the website of calibán de las letras: cortazareadas y corazonadas.</p>
-<p>[about text coming soon.]</p>
+<p>hola y bienvenidx! me llamo andrés cáliz y este es mi blog / archivo semi-actualizado de algunos de mis proyectos personales literarios y filosóficos.</p>
+<p>me pueden contactar por email <a href="mailto:ancaliz06@gmail.com">ancaliz06@gmail.com</a> o telepáticamente.</p>
 `;
 
 export default {
