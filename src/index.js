@@ -154,15 +154,31 @@ async function getFeed(feedUrl, ctx) {
 async function fetchJson(url, ctx, ttl) {
   const cache = typeof caches !== "undefined" ? caches.default : null;
   const key = new Request(url);
+  const staleKey = new Request(url + (url.includes("?") ? "&" : "?") + "stale=1");
   let res = cache ? await cache.match(key) : null;
   if (!res) {
-    const up = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; caliban-site/1.0)", Accept: "application/json" } });
-    if (!up.ok) throw new Error(`http ${up.status}`);
-    const body = await up.text();
-    res = new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } });
-    if (cache) {
-      const p = cache.put(key, res.clone());
-      ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
+    let up = null;
+    try {
+      up = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; caliban-site/1.0)", Accept: "application/json" } });
+    } catch (e) { up = null; }
+    if (up && up.ok) {
+      const body = await up.text();
+      res = new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } });
+      if (cache) {
+        const long = new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=2592000" } });
+        const p = Promise.all([cache.put(key, res.clone()), cache.put(staleKey, long)]);
+        ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
+      }
+    } else {
+      // Substack throttled or failed: serve the last good copy if there is one,
+      // and remember the failure briefly so we don't hammer them.
+      const stale = cache ? await cache.match(staleKey) : null;
+      if (!stale) throw new Error(`http ${up ? up.status : "net"}`);
+      res = stale;
+      if (cache) {
+        const p = cache.put(key, new Response(await stale.clone().text(), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=120" } }));
+        ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
+      }
     }
   }
   return JSON.parse(await res.text());
