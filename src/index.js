@@ -336,7 +336,7 @@ ${parent ? `<input type="hidden" name="parent" value="${parent}">` : ""}
 </form>`;
 }
 
-function commentsHtml(R, scope, rows, back, err, imported = "") {
+function commentsHtml(R, scope, rows, back, err, imported = "", formLast = false) {
   const L = R.L;
   const notice = err && L.notices[err] ? `<p class="notice">${L.notices[err]}</p>` : "";
   const kids = new Map();
@@ -359,10 +359,10 @@ ${ch.length ? `<div class="kids">${ch.map((c) => node(c, depth + 1)).join("\n")}
   return `
 <section id="comentarios">
 ${scope === "guestbook" ? "" : `<h2>${L.discussion}</h2>`}
-${notice}
-${commentForm(R, scope, back, 0)}
+${formLast ? "" : notice + commentForm(R, scope, back, 0)}
 ${list}
 ${imported}
+${formLast ? notice + commentForm(R, scope, back, 0) : ""}
 </section>`;
 }
 
@@ -515,27 +515,23 @@ async function postBody(R, post, env, url, ctx) {
   const rows = await getMessages(env, `p:${post.slug}`);
   const meta = await getMeta(post.slug, ctx);
   const imported = importedHtml(R, await getSubComments(meta.id, post.slug, ctx));
-  const comments = commentsHtml(R, `p:${post.slug}`, rows, `/p/${post.slug}`, url.searchParams.get("e"), imported);
+  const comments = commentsHtml(R, `p:${post.slug}`, rows, `/p/${post.slug}`, url.searchParams.get("e"), imported, true);
   const tg = tagsFor(post.slug, meta.tags);
-  const tagLine = (tg.autores.length || tg.idiomas.length || tg.temas.length)
-    ? `<p class="meta tagline">${[
-        tg.autores.length ? `${R.L.authorsH}: ${tg.autores.map((t) => esc(t.toLowerCase())).join(", ")}` : "",
-        tg.idiomas.length ? `${R.L.languagesH}: ${tg.idiomas.map((c) => R.L.langNames[c] || c).join(", ")}` : "",
-        tg.temas.length ? `${R.L.topicsH}: ${tg.temas.map((t) => esc(t.toLowerCase())).join(", ")}` : "",
-      ].filter(Boolean).join(" · ")}</p>` : "";
+  const allTags = [...new Set([...tg.autores, ...tg.idiomas.map((c) => R.L.langNames[c] || c), ...tg.temas].map((t) => t.toLowerCase()))];
+  const tagLine = allTags.length ? `<p class="meta tagline">${R.L.tagsH}: ${allTags.map(esc).join(", ")}</p>` : "";
   const shareUrl = `${url.origin}/p/${post.slug}`;
   const eu = encodeURIComponent(shareUrl), et = encodeURIComponent(post.title);
   const share = `<p class="meta share">${R.L.share}: <a href="#" data-copy="${esc(shareUrl)}" data-done="${R.L.copied}">${R.L.copyLink}</a> · <a href="mailto:?subject=${et}&amp;body=${eu}">email</a> · <a href="https://wa.me/?text=${et}%20${eu}" target="_blank" rel="noopener">whatsapp</a> · <a href="https://twitter.com/intent/tweet?text=${et}&amp;url=${eu}" target="_blank" rel="noopener">x</a> · <a href="https://www.facebook.com/sharer/sharer.php?u=${eu}" target="_blank" rel="noopener">facebook</a></p>`;
   return `
 ${post.subtitle ? `<p class="stl big">${esc(post.subtitle)}</p>` : ""}
 <p class="meta">${fmtDate(post.date, L)}</p>
-${tagLine}
 <article>
 ${content}
 </article>
+${comments}
 <p class="meta">— <a href="${esc(post.link)}">${L.readOnSubstack}</a> · <a href="${esc(post.link)}/comments">${L.commentsOnSubstack}</a> · <a href="/">${L.allWritings}</a></p>
 ${share}
-${comments}`;
+${tagLine}`;
 }
 
 // Strip Substack's widgets and make links point at this site.
@@ -747,20 +743,20 @@ ${body}
   var MINL = 310;
   function narrow() { return innerWidth < 1160; }
   function place() { if (ann) ann.classList.toggle("narrow", narrow()); }
-  function apply(w) {
+  var st = { l: null, w: 760 };
+  try { st.w = +localStorage.getItem("cw") || 760; var sl = localStorage.getItem("cl"); if (sl !== null && sl !== "") st.l = +sl; } catch (e) {}
+  function minL() { return narrow() ? 8 : MINL; }
+  function layout() {
     place();
     if (innerWidth <= 640) { f.style.width = ""; f.style.maxWidth = ""; f.style.marginLeft = ""; f.style.marginRight = ""; return; }
-    var side = !narrow();
-    var max = side ? innerWidth - MINL - 16 : innerWidth - 16;
-    w = Math.max(520, Math.min(w, max));
-    if (side && (innerWidth - w) / 2 < MINL) { f.style.marginLeft = MINL + "px"; f.style.marginRight = "0"; }
-    else { f.style.marginLeft = "auto"; f.style.marginRight = "auto"; }
-    f.style.width = w + "px";
-    f.style.maxWidth = "none";
+    var w = Math.max(520, Math.min(st.w, innerWidth - 16 - minL()));
+    var l = st.l === null ? (innerWidth - w) / 2 : st.l;
+    l = Math.max(minL(), Math.min(l, innerWidth - 16 - w));
+    f.style.marginLeft = l + "px"; f.style.marginRight = "0";
+    f.style.width = w + "px"; f.style.maxWidth = "none";
+    return [l, w];
   }
-  var saved = 760;
-  try { saved = +localStorage.getItem("cw") || 760; } catch (e) {}
-  apply(saved);
+  layout();
   var side = document.querySelector(".side"), face = document.querySelector(".face");
   if (side && face) {
     try { if (localStorage.getItem("nav") === "0") side.classList.add("closed"); } catch (e) {}
@@ -774,21 +770,27 @@ ${body}
       if (innerWidth <= 640) return;
       ev.preventDefault();
       edge.setPointerCapture(ev.pointerId);
+      var cur = layout() || [0, 760], right = cur[0] + cur[1];
       function move(m) {
-        var w = Math.abs(m.clientX - innerWidth / 2) * 2;
-        if (edge.classList.contains("r") && !narrow() && (innerWidth - w) / 2 < MINL) w = m.clientX - MINL;
-        apply(w);
+        var x = m.clientX;
+        if (edge.classList.contains("l")) {
+          var l = Math.max(minL(), Math.min(x, right - 520));
+          st.l = l; st.w = right - l;
+        } else {
+          st.l = cur[0]; st.w = Math.max(520, Math.min(x - cur[0], innerWidth - 16 - cur[0]));
+        }
+        layout();
       }
       function up() {
         edge.removeEventListener("pointermove", move);
         edge.removeEventListener("pointerup", up);
-        try { localStorage.setItem("cw", parseInt(f.style.width, 10) || ""); } catch (e) {}
+        try { localStorage.setItem("cw", Math.round(st.w)); localStorage.setItem("cl", st.l === null ? "" : Math.round(st.l)); } catch (e) {}
       }
       edge.addEventListener("pointermove", move);
       edge.addEventListener("pointerup", up);
     });
   });
-  addEventListener("resize", function () { var w = 760; try { w = +localStorage.getItem("cw") || 760; } catch (e) {} apply(w); });
+  addEventListener("resize", layout);
   document.addEventListener("click", function (ev) {
     var c = ev.target.closest && ev.target.closest("[data-copy]");
     if (!c) return;
