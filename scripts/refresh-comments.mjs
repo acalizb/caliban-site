@@ -12,10 +12,10 @@ const get = async (url) => {
 const slim = (c) => ({ name: c.name || "", date: c.date, body: c.body || "", deleted: !!c.deleted, children: (c.children || []).map(slim) });
 
 const posts = [];
-for (let offset = 0; ; offset += 50) {
-  const page = await get(`${SUBSTACK}/api/v1/archive?sort=new&limit=50&offset=${offset}`);
+for (let offset = 0; ; offset += 12) {
+  const page = await get(`${SUBSTACK}/api/v1/archive?sort=new&search=&limit=12&offset=${offset}`);
   posts.push(...page);
-  if (page.length < 50) break;
+  if (page.length < 12) break;
 }
 const out = {};
 for (const p of posts.sort((a, b) => a.slug.localeCompare(b.slug))) {
