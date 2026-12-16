@@ -177,12 +177,14 @@ async function getMeta(slug, ctx) {
   }
 }
 
+let DEBUG = "";
 async function getSubComments(id, ctx) {
   if (!id) return [];
   try {
     const j = await fetchJson(`${SUBSTACK}/api/v1/post/${id}/comments?token=&all_comments=true&sort=best_first`, ctx, 600);
     return j.comments || [];
-  } catch {
+  } catch (e) {
+    DEBUG = String(e);
     return [];
   }
 }
@@ -352,7 +354,7 @@ ${imported}
 function importedHtml(R, list) {
   const count = (l) => l.reduce((n, c) => n + (c.deleted ? 0 : 1) + count(c.children || []), 0);
   const total = count(list);
-  if (!total) return "";
+  if (!total) return `<!-- sbc empty ${list.length} ${DEBUG} -->`;
   const node = (c) => {
     const kids = (c.children || []).filter((k) => !k.deleted || (k.children || []).length);
     const name = c.deleted ? "—" : esc(c.name || "");
@@ -360,7 +362,7 @@ function importedHtml(R, list) {
     return `<div class="msg"><details open><summary class="meta"><b>${name}</b> · ${fmtDate(new Date(c.date), R.L)}</summary><p>${body}</p>${kids.length ? `<div class="kids">${kids.map(node).join("")}</div>` : ""}</details></div>`;
   };
   const top = list.filter((c) => !c.deleted || (c.children || []).length);
-  return `<details class="sbc" open><summary><b>${R.L.fromSubstack} (${total})</b></summary>${top.map(node).join("")}</details>`;
+  return `<!-- sbc ok -->` + `<details class="sbc" open><summary><b>${R.L.fromSubstack} (${total})</b></summary>${top.map(node).join("")}</details>`;
 }
 
 function announcementsHtml(R) {
