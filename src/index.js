@@ -64,6 +64,9 @@ function getLang(request) {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(refreshComments(env, `${(env && env.FEED_URL) || SUBSTACK + "/feed"}`, ctx));
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -198,14 +201,45 @@ async function getMeta(slug, ctx) {
   }
 }
 
-async function getSubComments(id, slug, ctx) {
-  if (id) {
-    try {
-      const j = await fetchJson(`${SUBSTACK}/api/v1/post/${id}/comments?token=&all_comments=true&sort=best_first`, ctx, 600);
-      if ((j.comments || []).length) return j.comments;
-    } catch {}
-  }
+async function getSubComments(slug, env) {
+  try {
+    const d = await getDb(env);
+    const row = await d.prepare("SELECT data FROM sbcache WHERE slug = ?").bind(slug).first();
+    if (row) return JSON.parse(row.data);
+  } catch {}
   return SUBSTACK_COMENTARIOS[slug] || [];
+}
+
+const slimC = (c) => ({ name: c.name || "", date: c.date, body: c.body || "", deleted: !!c.deleted, children: (c.children || []).map(slimC) });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function getJsonRetry(url) {
+  for (let n = 0; n < 4; n++) {
+    const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; caliban-site/1.0)", Accept: "application/json" } });
+    if (r.ok) return r.json();
+    if (r.status !== 429 && r.status < 500) throw new Error(`http ${r.status}`);
+    await sleep(2000 * (n + 1));
+  }
+  throw new Error("throttled");
+}
+
+// Weekly cron: copy the public Substack comments into D1 (Substack throttles ad-hoc requests).
+async function refreshComments(env, feedUrl, ctx) {
+  const d = await getDb(env);
+  const feed = await getFeed(feedUrl, ctx);
+  let ok = 0, fail = 0;
+  for (const post of feed.items) {
+    try {
+      const meta = await getJsonRetry(`${SUBSTACK}/api/v1/posts/${encodeURIComponent(post.slug)}`);
+      const j = await getJsonRetry(`${SUBSTACK}/api/v1/post/${meta.id}/comments?token=&all_comments=true&sort=best_first`);
+      await d.prepare("INSERT INTO sbcache (slug, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(slug) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at")
+        .bind(post.slug, JSON.stringify((j.comments || []).map(slimC)), Date.now()).run();
+      ok++;
+    } catch (e) {
+      fail++;
+    }
+    await sleep(1500);
+  }
+  console.log(`refreshComments ok=${ok} fail=${fail}`);
 }
 
 function tagsFor(slug, substackTags) {
@@ -269,6 +303,7 @@ async function getDb(env) {
       await env.DB.batch([
         env.DB.prepare("CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, ip_hash TEXT)"),
         env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_messages_scope ON messages (scope, created_at)"),
+        env.DB.prepare("CREATE TABLE IF NOT EXISTS sbcache (slug TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at INTEGER NOT NULL)"),
       ]);
       try { await env.DB.prepare("ALTER TABLE messages ADD COLUMN parent_id INTEGER").run(); } catch (e) { /* already there */ }
     })().catch((e) => { schemaReady = null; throw e; });
@@ -518,7 +553,7 @@ async function postBody(R, post, env, url, ctx) {
   const content = await cleanContent(post.html);
   const rows = await getMessages(env, `p:${post.slug}`);
   const meta = await getMeta(post.slug, ctx);
-  const imported = importedHtml(R, await getSubComments(meta.id, post.slug, ctx));
+  const imported = importedHtml(R, await getSubComments(post.slug, env));
   const comments = commentsHtml(R, `p:${post.slug}`, rows, `/p/${post.slug}`, url.searchParams.get("e"), imported, true);
   const tg = tagsFor(post.slug, meta.tags);
   const allTags = [...new Set([...tg.autores, ...tg.idiomas.map((c) => R.L.langNames[c] || c), ...tg.temas].map((t) => t.toLowerCase()))];

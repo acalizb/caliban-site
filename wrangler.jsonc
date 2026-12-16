@@ -21,5 +21,10 @@
       "pattern": "www.acb-letras.com",
       "custom_domain": true
     }
-  ]
+  ],
+  "triggers": {
+    "crons": [
+      "*/10 * * * *"
+    ]
+  }
 }
