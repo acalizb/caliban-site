@@ -1,5 +1,6 @@
 import { ANNOUNCEMENTS } from "./announcements.js";
 import { ARCHIVERO } from "./archivero.js";
+import { ETIQUETAS } from "./etiquetas.js";
 
 // calibán de las letras: a plain website that mirrors the Substack feed.
 // Substack stays the place to write; this site reads /feed and re-renders it.
@@ -12,7 +13,10 @@ const CODEX_PDF = "https://www.uwosh.edu/faculty_staff/cortes/classes/Spring%202
 const STR = {
   es: {
     htmlLang: "es",
-    writings: "escritos", archivero: "archivero", messages: "mensajes", about: "contacto", discussion: "discusión", reply: "responder", substack: "substack",
+    writings: "escritos", archivero: "archivero", messages: "mensajes", about: "contacto", discussion: "discusión", reply: "responder", substack: "substack", search: "buscar", searchTitle: "búsqueda", noResults: "no se encontró nada.",
+    subscribe: "suscribirse", subscribeIntro: "recibe los escritos por correo. la suscripción se hace a través de substack.", email: "correo", subscribeBtn: "suscribirme",
+    share: "compartir", copyLink: "copiar enlace", copied: "copiado", fromSubstack: "de substack",
+    tagsH: "etiquetas", authorsH: "autores", languagesH: "idiomas", topicsH: "temas", langNames: { es: "español", en: "inglés" },
     announcements: "anuncios", noAnnouncements: "todavía no hay anuncios.",
     langToggle: "english, please",
     welcome: `bienvenidx. aquí están mis escritos, del más reciente al más antiguo. también salen por <a href="${SUBSTACK}">substack</a>, donde puedes suscribirte.`,
@@ -31,7 +35,10 @@ const STR = {
   },
   en: {
     htmlLang: "en",
-    writings: "writings", archivero: "archive", messages: "messages", about: "contact", discussion: "discussion", reply: "reply", substack: "substack",
+    writings: "writings", archivero: "archive", messages: "messages", about: "contact", discussion: "discussion", reply: "reply", substack: "substack", search: "search", searchTitle: "search", noResults: "nothing found.",
+    subscribe: "subscribe", subscribeIntro: "get the writings by email. the subscription is handled through substack.", email: "email", subscribeBtn: "subscribe",
+    share: "share", copyLink: "copy link", copied: "copied", fromSubstack: "from substack",
+    tagsH: "tags", authorsH: "authors", languagesH: "languages", topicsH: "topics", langNames: { es: "spanish", en: "english" },
     announcements: "announcements", noAnnouncements: "no announcements yet.",
     langToggle: "español, por favor",
     welcome: `welcome. here are my writings, newest first. they also go out on <a href="${SUBSTACK}">substack</a>, where you can subscribe.`,
@@ -102,7 +109,12 @@ export default {
       return page(R, R.L.messages, body);
     }
     if (path === "/about" || path === "/sobre-mi" || path === "/contacto") return page(R, R.L.about, R.L.aboutHtml);
-    if (path === "/archivero") return page(R, R.L.archivero, archiveroBody(R));
+    if (path === "/archivero") return page(R, R.L.archivero, await archiveroBody(R, ctx));
+    if (path === "/suscribirse") return page(R, R.L.subscribe, subscribeBody(R, url));
+    if (path === "/buscar") {
+      if (feedError) return page(R, "", `<p>${R.L.unavailable}</p>`, 503);
+      return page(R, R.L.searchTitle, searchBody(R, url.searchParams.get("q") || ""));
+    }
 
     if (feedError) return page(R, "", `<p>${R.L.unavailable}</p>`, 503);
     if (path === "/") return page(R, null, indexBody(R));
@@ -110,7 +122,7 @@ export default {
     const m = path.match(/^\/p\/([a-z0-9-]+)$/i);
     if (m) {
       const post = feed.items.find((i) => i.slug === m[1]);
-      if (post) return page(R, post.title, await postBody(R, post, env, url));
+      if (post) return page(R, post.title, await postBody(R, post, env, url, ctx));
     }
     return page(R, "404", `<p>${R.L.notFound}</p>`, 404);
   },
@@ -137,6 +149,47 @@ async function getFeed(feedUrl, ctx) {
     }
   }
   return parseFeed(await res.text());
+}
+
+async function fetchJson(url, ctx, ttl) {
+  const cache = typeof caches !== "undefined" ? caches.default : null;
+  const key = new Request(url);
+  let res = cache ? await cache.match(key) : null;
+  if (!res) {
+    const up = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; caliban-site/1.0)", Accept: "application/json" } });
+    if (!up.ok) throw new Error(`http ${up.status}`);
+    const body = await up.text();
+    res = new Response(body, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${ttl}` } });
+    if (cache) {
+      const p = cache.put(key, res.clone());
+      ctx && ctx.waitUntil ? ctx.waitUntil(p) : await p;
+    }
+  }
+  return JSON.parse(await res.text());
+}
+
+async function getMeta(slug, ctx) {
+  try {
+    const j = await fetchJson(`${SUBSTACK}/api/v1/posts/${encodeURIComponent(slug)}`, ctx, 3600);
+    return { id: j.id || null, tags: (j.postTags || []).filter((t) => !t.hidden).map((t) => t.name) };
+  } catch {
+    return { id: null, tags: [] };
+  }
+}
+
+async function getSubComments(id, ctx) {
+  if (!id) return [];
+  try {
+    const j = await fetchJson(`${SUBSTACK}/api/v1/post/${id}/comments?token=&all_comments=true&sort=oldest_first`, ctx, 600);
+    return j.comments || [];
+  } catch {
+    return [];
+  }
+}
+
+function tagsFor(slug, substackTags) {
+  const m = ETIQUETAS[slug] || {};
+  return { autores: m.autores || [], idiomas: m.idiomas || [], temas: substackTags || [] };
 }
 
 export function parseFeed(xml) {
@@ -266,7 +319,7 @@ ${parent ? `<input type="hidden" name="parent" value="${parent}">` : ""}
 </form>`;
 }
 
-function commentsHtml(R, scope, rows, back, err) {
+function commentsHtml(R, scope, rows, back, err, imported = "") {
   const L = R.L;
   const notice = err && L.notices[err] ? `<p class="notice">${L.notices[err]}</p>` : "";
   const kids = new Map();
@@ -292,7 +345,22 @@ ${scope === "guestbook" ? "" : `<h2>${L.discussion}</h2>`}
 ${notice}
 ${commentForm(R, scope, back, 0)}
 ${list}
+${imported}
 </section>`;
+}
+
+function importedHtml(R, list) {
+  const count = (l) => l.reduce((n, c) => n + (c.deleted ? 0 : 1) + count(c.children || []), 0);
+  const total = count(list);
+  if (!total) return "";
+  const node = (c) => {
+    const kids = (c.children || []).filter((k) => !k.deleted || (k.children || []).length);
+    const name = c.deleted ? "—" : esc(c.name || "");
+    const body = c.deleted ? "" : esc(c.body || "").replace(/\r?\n/g, "<br>");
+    return `<div class="msg"><details open><summary class="meta"><b>${name}</b> · ${fmtDate(new Date(c.date), R.L)}</summary><p>${body}</p>${kids.length ? `<div class="kids">${kids.map(node).join("")}</div>` : ""}</details></div>`;
+  };
+  const top = list.filter((c) => !c.deleted || (c.children || []).length);
+  return `<details class="sbc" open><summary><b>${R.L.fromSubstack} (${total})</b></summary>${top.map(node).join("")}</details>`;
 }
 
 function announcementsHtml(R) {
@@ -326,7 +394,7 @@ ${list}
 </ol>`;
 }
 
-function archiveroBody(R) {
+async function archiveroBody(R, ctx) {
   const { L, lang, feed } = R;
   const bySlug = new Map((feed?.items || []).map((i) => [i.slug, i]));
   const used = new Set();
@@ -359,21 +427,97 @@ function archiveroBody(R) {
   if (rest.length) {
     html += bunny + `<details class="grp" open><summary><h2>${L.unsorted}</h2></summary><ul>${rest.map((i) => itemLi(i.slug)).join("\n")}</ul></details>`;
   }
+  // tags: authors and languages (manual) + Substack topics
+  if (feed?.items?.length) {
+    const metas = await Promise.all(feed.items.map((i) => getMeta(i.slug, ctx)));
+    const kinds = { autores: new Map(), idiomas: new Map(), temas: new Map() };
+    feed.items.forEach((i, n) => {
+      const t = tagsFor(i.slug, metas[n].tags);
+      for (const k of Object.keys(kinds)) {
+        for (const name of t[k]) {
+          const label = k === "idiomas" ? (L.langNames[name] || name) : name.toLowerCase();
+          if (!kinds[k].has(label)) kinds[k].set(label, []);
+          kinds[k].get(label).push(i);
+        }
+      }
+    });
+    const heads = { autores: L.authorsH, idiomas: L.languagesH, temas: L.topicsH };
+    let inner = "";
+    for (const k of ["autores", "idiomas", "temas"]) {
+      if (!kinds[k].size) continue;
+      const items = [...kinds[k].entries()].sort((a, b) => a[0].localeCompare(b[0], lang)).map(([label, posts]) =>
+        `<li><b>${esc(label)}</b> — ${posts.map((i) => `<a href="/p/${esc(i.slug)}"><i>${esc(i.title.toLowerCase())}</i></a>`).join(", ")}</li>`).join("\n");
+      inner += `<details class="abox" open><summary><h3>${heads[k]}</h3></summary><ul>${items}</ul></details>`;
+    }
+    if (inner) html += bunny + `<details class="grp" open><summary><h2>${L.tagsH}</h2></summary>${inner}</details>`;
+  }
   return html;
 }
 
-async function postBody(R, post, env, url) {
+function subscribeBody(R, url) {
+  const L = R.L;
+  return `<p>${L.subscribeIntro}</p>
+<form method="post" action="${SUBSTACK}/api/v1/free?nojs=true">
+<input type="hidden" name="first_url" value="${esc(url.origin + "/suscribirse")}">
+<input type="hidden" name="first_referrer" value="">
+<input type="hidden" name="current_url" value="${esc(url.origin + "/suscribirse")}">
+<input type="hidden" name="current_referrer" value="">
+<input type="hidden" name="source" value="subscribe-page">
+<p><label>${L.email}<br><input type="email" name="email" required autocomplete="email"></label></p>
+<p><button type="submit">${L.subscribeBtn}</button></p>
+</form>`;
+}
+
+const norm = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+function searchBody(R, q) {
+  const { L, feed } = R;
+  q = q.trim().slice(0, 100);
+  const form = `<form class="bigsearch" method="get" action="/buscar"><p><input name="q" value="${esc(q)}" placeholder="${L.search}" maxlength="100"> <button type="submit">${L.search}</button></p></form>`;
+  if (!q) return form;
+  const nq = norm(q);
+  const out = [];
+  for (const i of feed.items) {
+    const text = decode(i.html.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ");
+    const inTitle = norm(i.title + " " + i.subtitle).includes(nq);
+    const pos = norm(text).indexOf(nq);
+    if (!inTitle && pos < 0) continue;
+    let snip = "";
+    if (pos >= 0) {
+      const a = Math.max(0, pos - 60);
+      snip = (a > 0 ? "…" : "") + text.slice(a, pos + q.length + 80) + "…";
+    }
+    out.push(`<li><a href="/p/${esc(i.slug)}"><i>${esc(i.title.toLowerCase())}</i></a> <span class="date">— ${fmtDate(i.date, L)}</span>${snip ? `<br><span class="stl">${esc(snip)}</span>` : ""}</li>`);
+  }
+  return form + (out.length ? `<ul>${out.join("\n")}</ul>` : `<p class="meta">${L.noResults}</p>`);
+}
+
+async function postBody(R, post, env, url, ctx) {
   const L = R.L;
   const content = await cleanContent(post.html);
   const rows = await getMessages(env, `p:${post.slug}`);
-  const comments = commentsHtml(R, `p:${post.slug}`, rows, `/p/${post.slug}`, url.searchParams.get("e"));
+  const meta = await getMeta(post.slug, ctx);
+  const imported = importedHtml(R, await getSubComments(meta.id, ctx));
+  const comments = commentsHtml(R, `p:${post.slug}`, rows, `/p/${post.slug}`, url.searchParams.get("e"), imported);
+  const tg = tagsFor(post.slug, meta.tags);
+  const tagLine = (tg.autores.length || tg.idiomas.length || tg.temas.length)
+    ? `<p class="meta tagline">${[
+        tg.autores.length ? `${R.L.authorsH}: ${tg.autores.map((t) => esc(t.toLowerCase())).join(", ")}` : "",
+        tg.idiomas.length ? `${R.L.languagesH}: ${tg.idiomas.map((c) => R.L.langNames[c] || c).join(", ")}` : "",
+        tg.temas.length ? `${R.L.topicsH}: ${tg.temas.map((t) => esc(t.toLowerCase())).join(", ")}` : "",
+      ].filter(Boolean).join(" · ")}</p>` : "";
+  const shareUrl = `${url.origin}/p/${post.slug}`;
+  const eu = encodeURIComponent(shareUrl), et = encodeURIComponent(post.title);
+  const share = `<p class="meta share">${R.L.share}: <a href="#" data-copy="${esc(shareUrl)}" data-done="${R.L.copied}">${R.L.copyLink}</a> · <a href="mailto:?subject=${et}&amp;body=${eu}">email</a> · <a href="https://wa.me/?text=${et}%20${eu}" target="_blank" rel="noopener">whatsapp</a> · <a href="https://twitter.com/intent/tweet?text=${et}&amp;url=${eu}" target="_blank" rel="noopener">x</a> · <a href="https://www.facebook.com/sharer/sharer.php?u=${eu}" target="_blank" rel="noopener">facebook</a></p>`;
   return `
 ${post.subtitle ? `<p class="stl big">${esc(post.subtitle)}</p>` : ""}
 <p class="meta">${fmtDate(post.date, L)}</p>
+${tagLine}
 <article>
 ${content}
 </article>
 <p class="meta">— <a href="${esc(post.link)}">${L.readOnSubstack}</a> · <a href="${esc(post.link)}/comments">${L.commentsOnSubstack}</a> · <a href="/">${L.allWritings}</a></p>
+${share}
 ${comments}`;
 }
 
@@ -424,12 +568,11 @@ a:visited { color: #7a1c2c; }
 a:hover { color: var(--green); }
 .frame { position: relative; box-sizing: border-box; width: 760px; max-width: 94%; margin: 0 auto; padding: 0 24px;
   background-color: var(--paper); }
-.edge { position: absolute; top: 0; bottom: 0; width: 22px; cursor: ew-resize; touch-action: none; z-index: 2;
-  background: repeating-linear-gradient(90deg, var(--ink) 0 3px, var(--green) 3px 10px, var(--ink) 10px 12px, var(--green) 12px 19px, var(--ink) 19px 22px); }
+.edge { position: absolute; top: 0; bottom: 0; width: 22px; cursor: ew-resize; touch-action: none; z-index: 3; background: transparent; }
 .edge.l { left: 0; } .edge.r { right: 0; }
-.bar { height: 24px; margin: 0 -24px;
-  background: linear-gradient(var(--ink) 0 3px, var(--green) 3px 10px, var(--ink) 10px 12px, var(--green) 12px 19px, var(--ink) 19px 22px, transparent 22px); }
-.bar.b { transform: scaleY(-1); }
+.bar { height: 24px; margin: 0 -24px; }
+.frame::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 10px var(--green), inset 0 0 0 12px var(--ink), inset 0 0 0 19px var(--green), inset 0 0 0 22px var(--ink); }
 .scroll { height: 0; margin: 0 -2px; border-top: 7px double var(--red); }
 .head { text-align: center; padding: 14px 12px 16px; }
 .head h1 { font-size: 32px; font-weight: bold; color: var(--red); margin: 0 0 6px; letter-spacing: .5px; }
@@ -462,6 +605,13 @@ article hr { border: 0; border-top: 3px double var(--red); margin: 22px 0; }
 .msg > details:not([open]) > summary::before { content: "\\25B8\\00a0"; }
 .msg .msg { border-top: 0; margin-top: 8px; padding-top: 0; }
 .msg p { margin: 4px 0; }
+.search { margin: 0 12px 6px; }
+.search input { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; background: #e8e8e8; border: 2px solid var(--green); padding: 2px 6px; color: var(--ink); }
+.side.closed .search { display: none; }
+.bigsearch input { width: 70%; }
+.tagline, .share { margin: 2px 0; }
+.sbc { margin-top: 16px; border-top: 3px double var(--red); padding-top: 6px; }
+.sbc > summary { cursor: pointer; }
 .kids { margin: 6px 0 0 4px; padding-left: 12px; border-left: 2px solid var(--green); }
 .reply > summary { cursor: pointer; font-size: 14px; color: var(--red); text-decoration: underline; display: inline-block; }
 .reply form { max-width: 440px; }
@@ -478,6 +628,7 @@ footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
   .frame { padding: 0 20px; }
   .bar { margin: 0 -20px; }
   .edge { width: 18px; }
+  .frame::after { box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 8px var(--green), inset 0 0 0 10px var(--ink), inset 0 0 0 15px var(--green), inset 0 0 0 18px var(--ink); }
   .cols { display: block; }
   .side { width: auto; border-right: 0; border-bottom: 7px double var(--red); padding: 4px 0; }
   .side a { display: inline-block; padding: 8px 10px; }
@@ -499,7 +650,7 @@ footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 .desc { font-size: 14px; color: #555; }
 .stl { font-style: italic; font-size: 15px; color: #555; }
 .stl.big { font-size: 18px; margin: 0 0 4px; }
-a.footnote-anchor, .footnote-anchor { vertical-align: super; font-size: .7em; line-height: 0; text-decoration: none; font-weight: bold; padding: 0 1px; }
+a.footnote-anchor, .footnote-anchor { vertical-align: super; font-size: .5em; line-height: 0; text-decoration: none; font-weight: bold; padding: 0 1px; }
 .footnote-number { font-weight: bold; color: var(--green); text-decoration: none; margin-right: 6px; }
 .footnote { margin: 6px 0; }
 .footnote > * { display: inline; }
@@ -554,10 +705,12 @@ function page(R, title, body, status = 200) {
 <div class="cols">
 <nav class="side">
 <button class="face" type="button" aria-label="${esc(L.menu)}" title="${esc(L.menu)}"><img src="/face.png" alt="" width="64" height="54"></button>
+<form class="search" method="get" action="/buscar"><input name="q" placeholder="${esc(L.search)}" aria-label="${esc(L.search)}" maxlength="100"></form>
 <a href="/">${L.writings}</a>
 <a href="/archivero">${L.archivero}</a>
 <a href="/mensajes">${L.messages}</a>
 <a href="/contacto">${L.about}</a>
+<a href="/suscribirse">${L.subscribe}</a>
 <a href="${SUBSTACK}">${L.substack}</a>
 </nav>
 <main class="main">
@@ -574,13 +727,17 @@ ${body}
   var f = document.querySelector(".frame");
   if (!f) return;
   var ann = document.querySelector("details.ann");
+  var MINL = 310;
   function narrow() { return innerWidth < 1160; }
   function place() { if (ann) ann.classList.toggle("narrow", narrow()); }
   function apply(w) {
     place();
-    if (innerWidth <= 640) { f.style.width = ""; f.style.maxWidth = ""; return; }
-    var max = narrow() ? innerWidth - 16 : innerWidth - 620;
+    if (innerWidth <= 640) { f.style.width = ""; f.style.maxWidth = ""; f.style.marginLeft = ""; f.style.marginRight = ""; return; }
+    var side = !narrow();
+    var max = side ? innerWidth - MINL - 16 : innerWidth - 16;
     w = Math.max(520, Math.min(w, max));
+    if (side && (innerWidth - w) / 2 < MINL) { f.style.marginLeft = MINL + "px"; f.style.marginRight = "0"; }
+    else { f.style.marginLeft = "auto"; f.style.marginRight = "auto"; }
     f.style.width = w + "px";
     f.style.maxWidth = "none";
   }
@@ -600,7 +757,11 @@ ${body}
       if (innerWidth <= 640) return;
       ev.preventDefault();
       edge.setPointerCapture(ev.pointerId);
-      function move(m) { apply(Math.abs(m.clientX - innerWidth / 2) * 2); }
+      function move(m) {
+        var w = Math.abs(m.clientX - innerWidth / 2) * 2;
+        if (edge.classList.contains("r") && !narrow() && (innerWidth - w) / 2 < MINL) w = m.clientX - MINL;
+        apply(w);
+      }
       function up() {
         edge.removeEventListener("pointermove", move);
         edge.removeEventListener("pointerup", up);
@@ -611,6 +772,13 @@ ${body}
     });
   });
   addEventListener("resize", function () { var w = 760; try { w = +localStorage.getItem("cw") || 760; } catch (e) {} apply(w); });
+  document.addEventListener("click", function (ev) {
+    var c = ev.target.closest && ev.target.closest("[data-copy]");
+    if (!c) return;
+    ev.preventDefault();
+    var done = c.getAttribute("data-done"), old = c.textContent;
+    try { navigator.clipboard.writeText(c.getAttribute("data-copy")); c.textContent = done; setTimeout(function () { c.textContent = old; }, 1500); } catch (e) {}
+  });
   var d = document.querySelector("details.ann");
   if (d) {
     try { if (localStorage.getItem("ann") === "0") d.open = false; } catch (e) {}
