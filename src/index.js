@@ -463,7 +463,7 @@ a.footnote-anchor, .footnote-anchor { vertical-align: super; font-size: .7em; li
 .footnote > * { display: inline; }
 .footnote-content p { display: inline; margin: 0; }
 .abox { position: relative; padding: 4px 16px 8px; margin: 14px 0; }
-.abox::before, .ann::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--gold); background: rgba(214,165,48,.13); filter: url(#rough); pointer-events: none; }
+.abox::before, .ann::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--gold); pointer-events: none; }
 .abox > *, .ann > * { position: relative; }
 .abox h3 { margin-top: 6px; }
 .face { display: block; margin: 0 auto 6px; padding: 4px; background: none; border: 0; cursor: pointer; }
