@@ -205,7 +205,7 @@ async function getSubComments(slug, env) {
   try {
     const d = await getDb(env);
     const row = await d.prepare("SELECT data FROM sbcache WHERE slug = ?").bind(slug).first();
-    if (row) return JSON.parse(row.data);
+    if (row) { const arr = JSON.parse(row.data); arr.src = "d1"; return arr; }
   } catch {}
   return SUBSTACK_COMENTARIOS[slug] || [];
 }
@@ -416,7 +416,7 @@ function importedHtml(R, list) {
     return `<div class="msg"><details open><summary class="meta"><b>${name}</b> · ${fmtDate(new Date(c.date), R.L)}</summary><p>${body}</p>${kids.length ? `<div class="kids">${kids.map(node).join("")}</div>` : ""}</details></div>`;
   };
   const top = list.filter((c) => !c.deleted || (c.children || []).length);
-  return `<details class="sbc" open><summary><b>${R.L.fromSubstack} (${total})</b></summary>${top.map(node).join("")}</details>`;
+  return `<!-- sbc ${list.src || "snapshot"} -->` + `<details class="sbc" open><summary><b>${R.L.fromSubstack} (${total})</b></summary>${top.map(node).join("")}</details>`;
 }
 
 function announcementsHtml(R) {
