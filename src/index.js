@@ -1,59 +1,118 @@
 import { ANNOUNCEMENTS } from "./announcements.js";
+import { ARCHIVERO } from "./archivero.js";
 
 // calibán de las letras: a plain website that mirrors the Substack feed.
 // Substack stays the place to write; this site reads /feed and re-renders it.
+// Spanish by default; /lang/en switches to English (cookie) with inverted colors.
 
 const SUBSTACK = "https://acaliz.substack.com";
 const CACHE_SECONDS = 600; // new posts show up within ~10 minutes
+const CODEX_PDF = "https://www.uwosh.edu/faculty_staff/cortes/classes/Spring%202011/364/Codice%20Borgia/Codice%20Borgia.pdf";
 
-const ABOUT_HTML = `
+const STR = {
+  es: {
+    htmlLang: "es",
+    writings: "escritos", archivero: "archivero", messages: "mensajes", about: "sobre mí", substack: "substack",
+    announcements: "anuncios", noAnnouncements: "todavía no hay anuncios.",
+    langToggle: "i don't know english",
+    welcome: `bienvenidx. aquí están mis escritos, del más reciente al más antiguo. también salen por <a href="${SUBSTACK}">substack</a>, donde puedes suscribirte.`,
+    caption: `un sacrificio (pozole) en honor al Movimiento — <a href="${CODEX_PDF}">del códice borgia</a>`,
+    readOnSubstack: "leer en substack", commentsOnSubstack: "comentarios en substack", allWritings: "todos los escritos",
+    comments: "comentarios", name: "nombre", message: "mensaje", send: "enviar", noMessages: "todavía no hay mensajes.",
+    guestbookIntro: "deja un mensaje, un saludo o una respuesta. los mensajes aparecen de inmediato.",
+    notices: { vacio: "escribe tu nombre y un mensaje.", enlaces: "máximo dos enlaces por mensaje.", rapido: "demasiados mensajes seguidos. intenta de nuevo más tarde." },
+    notFound: `no hay nada aquí. <a href="/">volver a los escritos</a>.`,
+    unavailable: `no se pueden cargar los escritos ahora. léelos en <a href="${SUBSTACK}">substack</a>.`,
+    pending: "pendiente", unsorted: "sin clasificar", resizeHint: "arrastra para ajustar el ancho",
+    aboutHtml: `
 <p>hola y bienvenidx! me llamo andrés cáliz y este es mi blog / archivo semi-actualizado de algunos de mis proyectos personales literarios y filosóficos.</p>
-<p>me pueden contactar por email <a href="mailto:ancaliz06@gmail.com">ancaliz06@gmail.com</a> o telepáticamente.</p>
-`;
+<p>me pueden contactar por email <a href="mailto:ancaliz06@gmail.com">ancaliz06@gmail.com</a> o telepáticamente.</p>`,
+    months: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+  },
+  en: {
+    htmlLang: "en",
+    writings: "writings", archivero: "archive", messages: "messages", about: "about me", substack: "substack",
+    announcements: "announcements", noAnnouncements: "no announcements yet.",
+    langToggle: "back to spanish",
+    welcome: `welcome. here are my writings, newest first. they also go out on <a href="${SUBSTACK}">substack</a>, where you can subscribe.`,
+    caption: `a sacrifice (pozole) in honor of the Movement — <a href="${CODEX_PDF}">from the borgia codex</a>`,
+    readOnSubstack: "read on substack", commentsOnSubstack: "comments on substack", allWritings: "all writings",
+    comments: "comments", name: "name", message: "message", send: "send", noMessages: "no messages yet.",
+    guestbookIntro: "leave a message, a greeting or a reply. messages appear right away.",
+    notices: { vacio: "write your name and a message.", enlaces: "two links per message at most.", rapido: "too many messages in a row. try again later." },
+    notFound: `nothing here. <a href="/">back to the writings</a>.`,
+    unavailable: `the writings can't be loaded right now. read them on <a href="${SUBSTACK}">substack</a>.`,
+    pending: "forthcoming", unsorted: "unsorted", resizeHint: "drag to adjust the width",
+    aboutHtml: `
+<p>hello and welcome! my name is andrés cáliz and this is my blog / semi-updated archive of some of my personal literary and philosophical projects.</p>
+<p>you can contact me by email at <a href="mailto:ancaliz06@gmail.com">ancaliz06@gmail.com</a> or telepathically.</p>`,
+    months: ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"],
+  },
+};
+
+function getLang(request) {
+  const m = (request.headers.get("Cookie") || "").match(/(?:^|;\s*)lang=(en|es)/);
+  return m ? m[1] : "es";
+}
 
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     const feedUrl = (env && env.FEED_URL) || `${SUBSTACK}/feed`;
+    const lang = getLang(request);
+
+    const lm = path.match(/^\/lang\/(en|es)$/);
+    if (lm) {
+      let back = url.searchParams.get("back") || "/";
+      if (!/^\/(?!\/)[^\s\\]*$/.test(back)) back = "/";
+      return new Response(null, {
+        status: 302,
+        headers: { Location: back, "Set-Cookie": `lang=${lm[1]}; Path=/; Max-Age=31536000; SameSite=Lax`, "Cache-Control": "no-store" },
+      });
+    }
 
     if (request.method === "POST" && path === "/mensajes") {
-      return postMessage(request, env, ctx, feedUrl);
-    }
-    if (path === "/mensajes" || path === "/anuncios") {
-      const feed = await getFeed(feedUrl, ctx).catch(() => null);
-      const siteTitle = feed?.title || "calibán de las letras";
-      if (path === "/anuncios") return page(siteTitle, "anuncios", announcementsBody(), feed);
-      const rows = await getMessages(env, "guestbook");
-      const intro = `<p>deja un mensaje, un saludo o una respuesta. los mensajes aparecen de inmediato.</p>`;
-      return page(siteTitle, "mensajes", intro + commentsHtml("guestbook", rows, "/mensajes", url.searchParams.get("e")), feed);
+      return postMessage(request, env, ctx, feedUrl, lang);
     }
     if (path === "/feed" || path === "/rss") {
       return Response.redirect(`${SUBSTACK}/feed`, 302);
     }
-    if (path === "/about") {
-      const feed = await getFeed(feedUrl, ctx).catch(() => null);
-      return page(feed?.title || "calibán de las letras", "about", ABOUT_HTML, feed);
-    }
 
-    let feed;
+    // Feed is optional for these pages (title and description only).
+    let feed = null;
+    let feedError = null;
     try {
       feed = await getFeed(feedUrl, ctx);
     } catch (e) {
-      return page("calibán de las letras", "unavailable",
-        `<p>the writings can't be loaded right now. read them on <a href="${SUBSTACK}">substack</a>.</p>`,
-        null, 503);
+      feedError = e;
     }
+    const R = {
+      lang,
+      L: STR[lang],
+      siteTitle: feed?.title || "calibán de las letras",
+      desc: feed?.description || "",
+      path: url.pathname,
+      feed,
+    };
 
-    if (path === "/") return page(feed.title, null, indexBody(feed), feed);
+    if (path === "/mensajes") {
+      const rows = await getMessages(env, "guestbook");
+      const body = `<p>${R.L.guestbookIntro}</p>` + commentsHtml(R, "guestbook", rows, "/mensajes", url.searchParams.get("e"));
+      return page(R, R.L.messages, body);
+    }
+    if (path === "/about" || path === "/sobre-mi") return page(R, R.L.about, R.L.aboutHtml);
+    if (path === "/archivero") return page(R, R.L.archivero, archiveroBody(R));
+
+    if (feedError) return page(R, "", `<p>${R.L.unavailable}</p>`, 503);
+    if (path === "/") return page(R, null, indexBody(R));
 
     const m = path.match(/^\/p\/([a-z0-9-]+)$/i);
     if (m) {
       const post = feed.items.find((i) => i.slug === m[1]);
-      if (post) return page(feed.title, post.title, await postBody(post, env, url), feed);
+      if (post) return page(R, post.title, await postBody(R, post, env, url));
     }
-    return page(feed.title, "not found",
-      `<p>nothing here. <a href="/">back to the writings</a>.</p>`, feed, 404);
+    return page(R, "404", `<p>${R.L.notFound}</p>`, 404);
   },
 };
 
@@ -123,9 +182,8 @@ function esc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-function fmtDate(d) {
-  return isNaN(d) ? "" : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+function fmtDate(d, L) {
+  return isNaN(d) ? "" : `${d.getUTCDate()} ${L.months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
 // ---------- messages (D1) ----------
@@ -157,7 +215,7 @@ async function sha(text) {
   return [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function postMessage(request, env, ctx, feedUrl) {
+async function postMessage(request, env, ctx, feedUrl, lang) {
   const url = new URL(request.url);
   const form = await request.formData().catch(() => null);
   const get = (k) => String((form && form.get(k)) || "");
@@ -187,68 +245,96 @@ async function postMessage(request, env, ctx, feedUrl) {
   return to("#comentarios");
 }
 
-const NOTICES = {
-  vacio: "escribe tu nombre y un mensaje.",
-  enlaces: "máximo dos enlaces por mensaje.",
-  rapido: "demasiados mensajes seguidos. intenta de nuevo más tarde.",
-};
-
-function commentsHtml(scope, rows, back, err) {
-  const notice = err && NOTICES[err] ? `<p class="notice">${NOTICES[err]}</p>` : "";
+function commentsHtml(R, scope, rows, back, err) {
+  const L = R.L;
+  const notice = err && L.notices[err] ? `<p class="notice">${L.notices[err]}</p>` : "";
   const list = rows.length
-    ? rows.map((r) => `<div class="msg"><p class="meta"><b>${esc(r.name)}</b> · ${fmtDate(new Date(r.created_at))}</p><p>${esc(r.body).replace(/\r?\n/g, "<br>")}</p></div>`).join("\n")
-    : `<p class="meta">todavía no hay mensajes.</p>`;
+    ? rows.map((r) => `<div class="msg"><p class="meta"><b>${esc(r.name)}</b> · ${fmtDate(new Date(r.created_at), L)}</p><p>${esc(r.body).replace(/\r?\n/g, "<br>")}</p></div>`).join("\n")
+    : `<p class="meta">${L.noMessages}</p>`;
   return `
 <section id="comentarios">
-${scope === "guestbook" ? "" : "<h2>comentarios</h2>"}
+${scope === "guestbook" ? "" : `<h2>${L.comments}</h2>`}
 ${notice}
 <form method="post" action="/mensajes">
 <input type="hidden" name="scope" value="${esc(scope)}">
 <input type="hidden" name="back" value="${esc(back)}">
-<p><label>nombre<br><input name="name" maxlength="60" required></label></p>
-<p><label>mensaje<br><textarea name="body" rows="5" maxlength="2000" required></textarea></label></p>
+<p><label>${L.name}<br><input name="name" maxlength="60" required></label></p>
+<p><label>${L.message}<br><textarea name="body" rows="5" maxlength="2000" required></textarea></label></p>
 <div class="hp" aria-hidden="true"><label>website<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<p><button type="submit">enviar</button></p>
+<p><button type="submit">${L.send}</button></p>
 </form>
 ${list}
 </section>`;
 }
 
-function announcementsBody() {
-  if (!ANNOUNCEMENTS.length) {
-    return `<p>todavía no hay anuncios. para enterarte de lo nuevo, suscríbete en <a href="${SUBSTACK}">substack</a>.</p>`;
-  }
-  return ANNOUNCEMENTS.map((a) =>
-    `<div class="msg"><h3>${esc(a.title)}</h3><p class="meta">${esc(a.date)}</p>${a.body}</div>`
-  ).join("\n");
+function announcementsHtml(R) {
+  const L = R.L;
+  if (!ANNOUNCEMENTS.length) return `<p class="meta">${L.noAnnouncements}</p>`;
+  return ANNOUNCEMENTS.map((a) => {
+    const title = (R.lang === "en" && a.title_en) || a.title;
+    const body = (R.lang === "en" && a.body_en) || a.body;
+    return `<div class="ann-item"><b>${esc(title)}</b><br><span class="meta">${esc(a.date)}</span>${body}</div>`;
+  }).join("\n");
 }
 
 // ---------- pages ----------
 
-function indexBody(feed) {
+function indexBody(R) {
+  const { L, feed } = R;
   const list = feed.items.map((i) =>
-    `<li><a href="/p/${esc(i.slug)}"><i>${esc(i.title.toLowerCase())}</i></a> <span class="date">— ${fmtDate(i.date)}</span></li>`
+    `<li><a href="/p/${esc(i.slug)}"><i>${esc(i.title.toLowerCase())}</i></a> <span class="date">— ${fmtDate(i.date, L)}</span></li>`
   ).join("\n");
   return `
 <p class="hero"><img src="/codex.jpg" alt="" width="990" height="516"></p>
-<p class="cap">un sacrificio (pozole) en honor al Movimiento — <a href="https://www.uwosh.edu/faculty_staff/cortes/classes/Spring%202011/364/Codice%20Borgia/Codice%20Borgia.pdf">del códice borgia</a></p>
-<p>welcome. below are my writings, newest first. they're also sent out on <a href="${SUBSTACK}">substack</a>, where you can subscribe.</p>
-<h2>writings</h2>
+<p class="cap">${L.caption}</p>
+<p>${L.welcome}</p>
+<h2>${L.writings}</h2>
 <ol reversed>
 ${list}
 </ol>`;
 }
 
-async function postBody(post, env, url) {
+function archiveroBody(R) {
+  const { L, lang, feed } = R;
+  const bySlug = new Map((feed?.items || []).map((i) => [i.slug, i]));
+  const used = new Set();
+  const itemLi = (slug) => {
+    const i = bySlug.get(slug);
+    if (!i) return "";
+    used.add(slug);
+    return `<li><a href="/p/${esc(i.slug)}"><i>${esc(i.title.toLowerCase())}</i></a> <span class="date">— ${fmtDate(i.date, L)}</span></li>`;
+  };
+  const sorted = (slugs) => [...slugs].sort((a, b) => (bySlug.get(b)?.date || 0) - (bySlug.get(a)?.date || 0));
+  let html = "";
+  for (const group of ARCHIVERO) {
+    html += `<h2>${esc(group[lang])}</h2>`;
+    if (group.subtitle) html += `<p class="subtitle">${esc(group.subtitle)}</p>`;
+    for (const sec of group.sections) {
+      html += `<h3>${esc(sec[lang])}</h3>`;
+      if (sec.items) html += `<ul>${sorted(sec.items).map(itemLi).join("\n")}</ul>`;
+      if (sec.pending) {
+        html += `<ul>${sec.pending.map((p) => `<li><i>${esc(p.title.toLowerCase())}</i> <span class="date">— ${L.pending}</span><br><span class="desc">${esc(p.description)}</span></li>`).join("\n")}</ul>`;
+      }
+    }
+  }
+  const rest = (feed?.items || []).filter((i) => !used.has(i.slug) && !ARCHIVERO.some((g) => g.sections.some((s) => (s.items || []).includes(i.slug))));
+  if (rest.length) {
+    html += `<h2>${L.unsorted}</h2><ul>${rest.map((i) => itemLi(i.slug)).join("\n")}</ul>`;
+  }
+  return html;
+}
+
+async function postBody(R, post, env, url) {
+  const L = R.L;
   const content = await cleanContent(post.html);
   const rows = await getMessages(env, `p:${post.slug}`);
-  const comments = commentsHtml(`p:${post.slug}`, rows, `/p/${post.slug}`, url.searchParams.get("e"));
+  const comments = commentsHtml(R, `p:${post.slug}`, rows, `/p/${post.slug}`, url.searchParams.get("e"));
   return `
-<p class="meta">${fmtDate(post.date)}${post.subtitle ? ` · <i>${esc(post.subtitle.toLowerCase())}</i>` : ""}</p>
+<p class="meta">${fmtDate(post.date, L)}${post.subtitle ? ` · <i>${esc(post.subtitle.toLowerCase())}</i>` : ""}</p>
 <article>
 ${content}
 </article>
-<p class="meta">— <a href="${esc(post.link)}">read on substack</a> · <a href="${esc(post.link)}/comments">comentarios en substack</a> · <a href="/">all writings</a></p>
+<p class="meta">— <a href="${esc(post.link)}">${L.readOnSubstack}</a> · <a href="${esc(post.link)}/comments">${L.commentsOnSubstack}</a> · <a href="/">${L.allWritings}</a></p>
 ${comments}`;
 }
 
@@ -285,20 +371,7 @@ async function cleanContent(html) {
   return rewriter.transform(new Response(html)).text();
 }
 
-function page(siteTitle, title, body, feed, status = 200) {
-  const docTitle = title ? `${title} · ${siteTitle}` : siteTitle;
-  const html = `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(docTitle.toLowerCase())}</title>
-<meta name="description" content="${esc(feed?.description || "")}">
-<link rel="alternate" type="application/rss+xml" title="${esc(siteTitle)}" href="${SUBSTACK}/feed">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
-<style>
+const CSS = `
 :root { --paper: #d9d9d9; --ink: #1d1a17; --red: #9b1c2e; --green: #3f5a48; }
 html { background-color: #d9d9d9; }
 :root {
@@ -310,9 +383,9 @@ body { font-family: "EB Garamond", Garamond, Georgia, serif; font-size: 18px; li
 a { color: var(--red); }
 a:visited { color: #7a1c2c; }
 a:hover { color: var(--green); }
-.frame { position: relative; width: 720px; max-width: 94%; margin: 0 auto; padding: 0 24px;
+.frame { position: relative; box-sizing: border-box; width: 760px; max-width: 94%; margin: 0 auto; padding: 0 24px;
   background-color: var(--paper); }
-.edge { position: absolute; top: 0; bottom: 0; width: 22px; filter: url(#rough);
+.edge { position: absolute; top: 0; bottom: 0; width: 22px; filter: url(#rough); cursor: ew-resize; touch-action: none; z-index: 2;
   background: repeating-linear-gradient(90deg, var(--ink) 0 3px, var(--green) 3px 10px, var(--ink) 10px 12px, var(--green) 12px 19px, var(--ink) 19px 22px); }
 .edge.l { left: 0; } .edge.r { right: 0; }
 .bar { height: 24px; margin: 0 -24px; filter: url(#rough);
@@ -324,8 +397,8 @@ a:hover { color: var(--green); }
 .head h1 a { color: var(--red); text-decoration: none; }
 .head .sub { font-size: 16px; margin: 0; font-style: italic; }
 .cols { display: flex; }
-.side { width: 150px; flex: none; text-align: center; font-size: 16px; border-right: 7px double var(--red); padding: 10px 0; }
-.side a { display: block; padding: 26px 6px; }
+.side { width: 178px; flex: none; text-align: center; font-size: 16px; border-right: 7px double var(--red); padding: 10px 0; }
+.side > a { display: block; padding: 22px 6px; }
 .main { flex: 1; min-width: 0; padding: 14px 18px 24px; }
 .main h2 { font-size: 22px; font-weight: bold; color: var(--red); margin: 18px 0 8px; }
 .hero { margin: 0 0 12px; text-align: center; }
@@ -353,6 +426,8 @@ form button:hover { background: var(--green); }
 .footnote, .footnote-content { font-size: 14px; }
 footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 @media (max-width: 600px) {
+  .edge { cursor: default; }
+  .ann { margin: 4px 8px 10px; }
   .frame { padding: 0 20px; }
   .bar { margin: 0 -20px; }
   .edge { width: 18px; }
@@ -361,28 +436,65 @@ footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
   .side a { display: inline-block; padding: 8px 10px; }
   .main { padding: 12px 4px 20px; }
 }
-</style>
+
+.lang { margin: 8px 0 0; font-size: 14px; }
+.lang a { color: var(--green); }
+.ann { margin: 18px 8px 8px; text-align: left; border: 2px solid var(--green); background: #e2e2e2; font-size: 14px; line-height: 1.3; }
+.ann summary { cursor: pointer; padding: 4px 8px; background: var(--green); color: #e8e8e8; font-weight: bold; list-style: none; }
+.ann summary::-webkit-details-marker { display: none; }
+.ann summary::before { content: "\\25BE  "; }
+.ann:not([open]) summary::before { content: "\\25B8  "; }
+.annbody { max-height: 260px; overflow-y: auto; padding: 4px 8px 8px; }
+.ann-item { margin-top: 8px; }
+.ann-item p { margin: 4px 0; }
+.subtitle { font-style: italic; margin: -4px 0 6px; }
+.main h3 { font-size: 18px; color: var(--green); margin: 14px 0 4px; }
+.main ul { padding-left: 1.6rem; margin: 4px 0 10px; }
+.desc { font-size: 14px; color: #555; }
+html.en { filter: invert(1) hue-rotate(180deg); }
+html.en img { filter: invert(1) hue-rotate(180deg); }
+`;
+
+function page(R, title, body, status = 200) {
+  const { L, lang } = R;
+  const docTitle = title ? `${title} · ${R.siteTitle}` : R.siteTitle;
+  const other = lang === "es" ? "en" : "es";
+  const showH2 = title && title !== L.about && title !== L.archivero;
+  const html = `<!doctype html>
+<html lang="${L.htmlLang}" class="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(docTitle.toLowerCase())}</title>
+<meta name="description" content="${esc(R.desc)}">
+<link rel="alternate" type="application/rss+xml" title="${esc(R.siteTitle)}" href="${SUBSTACK}/feed">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
+<style>__CSS__</style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-2%" y="-10%" width="104%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="5"/></filter></svg>
 <div class="frame">
-<div class="edge l"></div><div class="edge r"></div>
+<div class="edge l" title="${esc(L.resizeHint)}"></div><div class="edge r" title="${esc(L.resizeHint)}"></div>
 <div class="bar"></div>
 <div class="head">
-<h1><a href="/">${esc(siteTitle.toLowerCase())}</a></h1>
-<p class="sub">${esc((feed?.description || "").toLowerCase())}</p>
+<h1><a href="/">${esc(R.siteTitle.toLowerCase())}</a></h1>
+<p class="sub">${esc(R.desc.toLowerCase())}</p>
+<p class="lang"><a href="/lang/${other}?back=${encodeURIComponent(R.path)}">${L.langToggle}</a></p>
 </div>
 <div class="scroll"></div>
 <div class="cols">
 <nav class="side">
-<a href="/">writings</a>
-<a href="/anuncios">anuncios</a>
-<a href="/mensajes">mensajes</a>
-<a href="/about">about</a>
-<a href="${SUBSTACK}">substack</a>
+<a href="/">${L.writings}</a>
+<a href="/archivero">${L.archivero}</a>
+<a href="/mensajes">${L.messages}</a>
+<a href="/sobre-mi">${L.about}</a>
+<a href="${SUBSTACK}">${L.substack}</a>
+<details class="ann" open><summary>${L.announcements}</summary><div class="annbody">${announcementsHtml(R)}</div></details>
 </nav>
 <main class="main">
-${title && title !== "about" ? `<h2 style="margin-top:0">${esc(title.toLowerCase())}</h2>` : ""}
+${showH2 ? `<h2 style="margin-top:0">${esc(String(title).toLowerCase())}</h2>` : ""}
 ${body}
 </main>
 </div>
@@ -390,10 +502,44 @@ ${body}
 <div class="bar b"></div>
 </div>
 <footer>— calibán de las letras</footer>
+<script>
+(function () {
+  var f = document.querySelector(".frame");
+  if (!f) return;
+  function apply(w) {
+    if (innerWidth <= 640) { f.style.width = ""; f.style.maxWidth = ""; return; }
+    w = Math.max(520, Math.min(w, innerWidth - 16));
+    f.style.width = w + "px";
+    f.style.maxWidth = "none";
+  }
+  try { var saved = localStorage.getItem("cw"); if (saved) apply(+saved); } catch (e) {}
+  document.querySelectorAll(".edge").forEach(function (edge) {
+    edge.addEventListener("pointerdown", function (ev) {
+      if (innerWidth <= 640) return;
+      ev.preventDefault();
+      edge.setPointerCapture(ev.pointerId);
+      function move(m) { apply(Math.abs(m.clientX - innerWidth / 2) * 2); }
+      function up() {
+        edge.removeEventListener("pointermove", move);
+        edge.removeEventListener("pointerup", up);
+        try { localStorage.setItem("cw", parseInt(f.style.width, 10) || ""); } catch (e) {}
+      }
+      edge.addEventListener("pointermove", move);
+      edge.addEventListener("pointerup", up);
+    });
+  });
+  addEventListener("resize", function () { try { var w = localStorage.getItem("cw"); if (w) apply(+w); } catch (e) {} });
+  var d = document.querySelector("details.ann");
+  if (d) {
+    try { if (localStorage.getItem("ann") === "0") d.open = false; } catch (e) {}
+    d.addEventListener("toggle", function () { try { localStorage.setItem("ann", d.open ? "1" : "0"); } catch (e) {} });
+  }
+})();
+</script>
 </body>
-</html>`;
+</html>`.replace("__CSS__", CSS);
   return new Response(html, {
     status,
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-cache", Vary: "Cookie" },
   });
 }
