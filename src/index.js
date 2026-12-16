@@ -310,7 +310,7 @@ function archiveroBody(R) {
   };
   const sorted = (slugs) => [...slugs].sort((a, b) => (bySlug.get(b)?.date || 0) - (bySlug.get(a)?.date || 0));
   let html = "";
-  const bunny = `<p class="conejo"><a href="${CODEX_PDF}#page=42" target="_blank" rel="noopener"><img src="/conejo.png" alt="" width="80" height="56"></a></p>`;
+  const bunny = `<p class="conejo"></p>`;
   let first = true;
   for (const group of ARCHIVERO) {
     if (!first) html += bunny;
@@ -467,7 +467,7 @@ a.footnote-anchor, .footnote-anchor { vertical-align: super; font-size: .7em; li
 .footnote > * { display: inline; }
 .footnote-content p { display: inline; margin: 0; }
 .abox { margin: 10px 0; }
-.conejo { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 22px 0 6px; }
+.conejo { display: flex; align-items: center; justify-content: center; gap: 40px; margin: 22px 0 14px; }
 .conejo::before, .conejo::after { content: ""; width: 38px; border-top: 3px solid var(--gold); }
 .conejo img { width: 80px; height: auto; mix-blend-mode: multiply; }
 .ann > * { position: relative; }
