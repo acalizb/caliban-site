@@ -222,7 +222,7 @@ async function getJsonRetry(url) {
     const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; caliban-site/1.0)", Accept: "application/json" } });
     if (r.ok) return r.json();
     if (r.status !== 429 && r.status < 500) throw new Error(`http ${r.status}`);
-    await sleep(2000 * (n + 1));
+    await sleep(4000 * (n + 1));
   }
   throw new Error("throttled");
 }
@@ -232,8 +232,11 @@ async function refreshComments(env, feedUrl, ctx) {
   const d = await getDb(env);
   const feed = await getFeed(feedUrl, ctx);
   let ok = 0, fail = 0, lastErr = "";
+  const WEEK = 6.5 * 24 * 3600 * 1000;
   for (const post of feed.items) {
     try {
+      const have = await d.prepare("SELECT updated_at FROM sbcache WHERE slug = ?").bind(post.slug).first();
+      if (have && Date.now() - have.updated_at < WEEK) { ok++; continue; }
       const meta = await getJsonRetry(`${SUBSTACK}/api/v1/posts/${encodeURIComponent(post.slug)}`);
       const j = await getJsonRetry(`${SUBSTACK}/api/v1/post/${meta.id}/comments?token=&all_comments=true&sort=best_first`);
       await d.prepare("INSERT INTO sbcache (slug, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(slug) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at")
@@ -243,7 +246,7 @@ async function refreshComments(env, feedUrl, ctx) {
       fail++;
       lastErr = String(e).slice(0, 80);
     }
-    await sleep(1500);
+    await sleep(3000);
   }
   await d.prepare("INSERT INTO sbcache (slug, data, updated_at) VALUES ('_status', ?, ?) ON CONFLICT(slug) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at")
     .bind(JSON.stringify({ ok, fail, lastErr }), Date.now()).run();
