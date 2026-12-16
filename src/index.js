@@ -310,7 +310,7 @@ function archiveroBody(R) {
   };
   const sorted = (slugs) => [...slugs].sort((a, b) => (bySlug.get(b)?.date || 0) - (bySlug.get(a)?.date || 0));
   let html = "";
-  const bunny = `<p class="conejo"><a href="${CODEX_PDF}#page=42" target="_blank" rel="noopener"><img src="/conejo.png" alt="" width="110" height="77"></a></p>`;
+  const bunny = `<p class="conejo"><a href="${CODEX_PDF}#page=42" target="_blank" rel="noopener"><img src="/conejo.png" alt="" width="80" height="56"></a></p>`;
   let first = true;
   for (const group of ARCHIVERO) {
     if (!first) html += bunny;
@@ -467,13 +467,13 @@ a.footnote-anchor, .footnote-anchor { vertical-align: super; font-size: .7em; li
 .footnote > * { display: inline; }
 .footnote-content p { display: inline; margin: 0; }
 .abox { margin: 10px 0; }
-.conejo { text-align: center; margin: 22px 0 6px; }
-.conejo img { width: 110px; height: auto; mix-blend-mode: multiply; }
-.ann::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--gold); pointer-events: none; }
+.conejo { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 22px 0 6px; }
+.conejo::before, .conejo::after { content: ""; width: 38px; border-top: 3px solid var(--gold); }
+.conejo img { width: 80px; height: auto; mix-blend-mode: multiply; }
 .ann > * { position: relative; }
 .face { display: block; margin: 0 auto 6px; padding: 4px; background: none; border: 0; cursor: pointer; }
-.face img { width: 46px; height: auto; display: block; mix-blend-mode: multiply; }
-.side.closed { width: 64px; }
+.face img { width: 64px; height: auto; display: block; mix-blend-mode: multiply; }
+.side.closed { width: 84px; }
 .side.closed > a { display: none; }
 html.en { filter: invert(1) hue-rotate(180deg); }
 html.en img { filter: invert(1) hue-rotate(180deg); }
@@ -510,7 +510,7 @@ function page(R, title, body, status = 200) {
 <div class="scroll"></div>
 <div class="cols">
 <nav class="side">
-<button class="face" type="button" aria-label="${esc(L.menu)}" title="${esc(L.menu)}"><img src="/face.png" alt="" width="46" height="39"></button>
+<button class="face" type="button" aria-label="${esc(L.menu)}" title="${esc(L.menu)}"><img src="/face.png" alt="" width="64" height="54"></button>
 <a href="/">${L.writings}</a>
 <a href="/archivero">${L.archivero}</a>
 <a href="/mensajes">${L.messages}</a>
