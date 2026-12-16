@@ -207,7 +207,12 @@ async function getSubComments(slug, env) {
     const row = await d.prepare("SELECT data FROM sbcache WHERE slug = ?").bind(slug).first();
     if (row) { const arr = JSON.parse(row.data); arr.src = "d1"; return arr; }
   } catch {}
-  return SUBSTACK_COMENTARIOS[slug] || [];
+  const snap = (SUBSTACK_COMENTARIOS[slug] || []).slice();
+  try {
+    const st = await (await getDb(env)).prepare("SELECT data, updated_at FROM sbcache WHERE slug = '_status'").first();
+    snap.src = st ? `snapshot cron=${st.data} at ${new Date(st.updated_at).toISOString()}` : "snapshot cron=never";
+  } catch {}
+  return snap;
 }
 
 const slimC = (c) => ({ name: c.name || "", date: c.date, body: c.body || "", deleted: !!c.deleted, children: (c.children || []).map(slimC) });
@@ -226,7 +231,7 @@ async function getJsonRetry(url) {
 async function refreshComments(env, feedUrl, ctx) {
   const d = await getDb(env);
   const feed = await getFeed(feedUrl, ctx);
-  let ok = 0, fail = 0;
+  let ok = 0, fail = 0, lastErr = "";
   for (const post of feed.items) {
     try {
       const meta = await getJsonRetry(`${SUBSTACK}/api/v1/posts/${encodeURIComponent(post.slug)}`);
@@ -236,10 +241,12 @@ async function refreshComments(env, feedUrl, ctx) {
       ok++;
     } catch (e) {
       fail++;
+      lastErr = String(e).slice(0, 80);
     }
     await sleep(1500);
   }
-  console.log(`refreshComments ok=${ok} fail=${fail}`);
+  await d.prepare("INSERT INTO sbcache (slug, data, updated_at) VALUES ('_status', ?, ?) ON CONFLICT(slug) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at")
+    .bind(JSON.stringify({ ok, fail, lastErr }), Date.now()).run();
 }
 
 function tagsFor(slug, substackTags) {
