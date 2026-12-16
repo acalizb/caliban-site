@@ -5,7 +5,8 @@ export const ARCHIVERO = [
   {
     es: "literatura",
     en: "literature",
-    subtitle: "trastes y trozos comestibles",
+    subtitle: "trastes y trozos",
+    subtitle_en: "traces and scraps",
     sections: [
       { es: "prosa", en: "prose", items: ["carroza", "carriage", "camastros-contiguos"] },
       { es: "poesía", en: "poetry", items: ["in-the-moremarrow", "sintiendo-los-impulsos-del-tiempo"] },
@@ -22,8 +23,8 @@ export const ARCHIVERO = [
         pending: [
           {
             title: "Cognition of the Whole",
-            description:
-              "Short notes on the limits Kant places on possible discursive cognition in teleology, aesthetics, and Nature. (And a quick remark on Goethe & Cassierer's responses.)",
+            description: "Short notes on the limits Kant places on possible discursive cognition in teleology, aesthetics, and Nature. (And a quick remark on Goethe & Cassirer's responses.)",
+            description_es: "Notas breves sobre los límites que Kant le impone a la posible cognición discursiva. (Y un comentario sobre las respuestas de Goethe & Cassirer)",
           },
         ],
       },

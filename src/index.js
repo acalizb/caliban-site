@@ -12,7 +12,7 @@ const CODEX_PDF = "https://www.uwosh.edu/faculty_staff/cortes/classes/Spring%202
 const STR = {
   es: {
     htmlLang: "es",
-    writings: "escritos", archivero: "archivero", messages: "mensajes", about: "sobre mí", substack: "substack",
+    writings: "escritos", archivero: "archivero", messages: "mensajes", about: "contacto", discussion: "discusión", reply: "responder", substack: "substack",
     announcements: "anuncios", noAnnouncements: "todavía no hay anuncios.",
     langToggle: "english, please",
     welcome: `bienvenidx. aquí están mis escritos, del más reciente al más antiguo. también salen por <a href="${SUBSTACK}">substack</a>, donde puedes suscribirte.`,
@@ -31,7 +31,7 @@ const STR = {
   },
   en: {
     htmlLang: "en",
-    writings: "writings", archivero: "archive", messages: "messages", about: "about me", substack: "substack",
+    writings: "writings", archivero: "archive", messages: "messages", about: "contact", discussion: "discussion", reply: "reply", substack: "substack",
     announcements: "announcements", noAnnouncements: "no announcements yet.",
     langToggle: "español, por favor",
     welcome: `welcome. here are my writings, newest first. they also go out on <a href="${SUBSTACK}">substack</a>, where you can subscribe.`,
@@ -101,7 +101,7 @@ export default {
       const body = `<p>${R.L.guestbookIntro}</p>` + commentsHtml(R, "guestbook", rows, "/mensajes", url.searchParams.get("e"));
       return page(R, R.L.messages, body);
     }
-    if (path === "/about" || path === "/sobre-mi") return page(R, R.L.about, R.L.aboutHtml);
+    if (path === "/about" || path === "/sobre-mi" || path === "/contacto") return page(R, R.L.about, R.L.aboutHtml);
     if (path === "/archivero") return page(R, R.L.archivero, archiveroBody(R));
 
     if (feedError) return page(R, "", `<p>${R.L.unavailable}</p>`, 503);
@@ -191,10 +191,13 @@ function fmtDate(d, L) {
 let schemaReady = null;
 async function getDb(env) {
   if (!schemaReady) {
-    schemaReady = env.DB.batch([
-      env.DB.prepare("CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, ip_hash TEXT)"),
-      env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_messages_scope ON messages (scope, created_at)"),
-    ]).catch((e) => { schemaReady = null; throw e; });
+    schemaReady = (async () => {
+      await env.DB.batch([
+        env.DB.prepare("CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, ip_hash TEXT)"),
+        env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_messages_scope ON messages (scope, created_at)"),
+      ]);
+      try { await env.DB.prepare("ALTER TABLE messages ADD COLUMN parent_id INTEGER").run(); } catch (e) { /* already there */ }
+    })().catch((e) => { schemaReady = null; throw e; });
   }
   await schemaReady;
   return env.DB;
@@ -203,7 +206,7 @@ async function getDb(env) {
 async function getMessages(env, scope) {
   try {
     const d = await getDb(env);
-    const r = await d.prepare("SELECT name, body, created_at FROM messages WHERE scope = ? ORDER BY created_at DESC LIMIT 100").bind(scope).all();
+    const r = await d.prepare("SELECT id, name, body, created_at, parent_id FROM messages WHERE scope = ? ORDER BY created_at ASC LIMIT 400").bind(scope).all();
     return r.results || [];
   } catch {
     return [];
@@ -236,33 +239,58 @@ async function postMessage(request, env, ctx, feedUrl, lang) {
     if (!m || !feed || !feed.items.some((i) => i.slug === m[1])) return to("?e=vacio#comentarios");
   }
   const d = await getDb(env);
+  let parent = parseInt(get("parent"), 10);
+  if (parent > 0) {
+    const pr = await d.prepare("SELECT id FROM messages WHERE id = ? AND scope = ?").bind(parent, scope).first();
+    if (!pr) parent = null;
+  } else parent = null;
   const hash = await sha(request.headers.get("CF-Connecting-IP") || "?");
   const now = Date.now();
   const recent = await d.prepare("SELECT COUNT(*) AS n FROM messages WHERE ip_hash = ? AND created_at > ?").bind(hash, now - 10 * 60 * 1000).first();
   const day = await d.prepare("SELECT COUNT(*) AS n FROM messages WHERE ip_hash = ? AND created_at > ?").bind(hash, now - 24 * 60 * 60 * 1000).first();
   if ((recent?.n || 0) >= 3 || (day?.n || 0) >= 20) return to("?e=rapido#comentarios");
-  await d.prepare("INSERT INTO messages (scope, name, body, created_at, ip_hash) VALUES (?, ?, ?, ?, ?)").bind(scope, name, body, now, hash).run();
+  await d.prepare("INSERT INTO messages (scope, name, body, created_at, ip_hash, parent_id) VALUES (?, ?, ?, ?, ?, ?)").bind(scope, name, body, now, hash, parent).run();
   return to("#comentarios");
+}
+
+function commentForm(R, scope, back, parent) {
+  const L = R.L;
+  return `<form method="post" action="/mensajes">
+<input type="hidden" name="scope" value="${esc(scope)}">
+<input type="hidden" name="back" value="${esc(back)}">
+${parent ? `<input type="hidden" name="parent" value="${parent}">` : ""}
+<p><label>${L.name}<br><input name="name" maxlength="60" required></label></p>
+<p><label>${L.message}<br><textarea name="body" rows="${parent ? 3 : 5}" maxlength="2000" required></textarea></label></p>
+<div class="hp" aria-hidden="true"><label>website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+<p><button type="submit">${L.send}</button></p>
+</form>`;
 }
 
 function commentsHtml(R, scope, rows, back, err) {
   const L = R.L;
   const notice = err && L.notices[err] ? `<p class="notice">${L.notices[err]}</p>` : "";
-  const list = rows.length
-    ? rows.map((r) => `<div class="msg"><p class="meta"><b>${esc(r.name)}</b> · ${fmtDate(new Date(r.created_at), L)}</p><p>${esc(r.body).replace(/\r?\n/g, "<br>")}</p></div>`).join("\n")
-    : `<p class="meta">${L.noMessages}</p>`;
+  const kids = new Map();
+  const ids = new Set(rows.map((r) => r.id));
+  for (const r of rows) {
+    const k = r.parent_id && ids.has(r.parent_id) ? r.parent_id : 0;
+    if (!kids.has(k)) kids.set(k, []);
+    kids.get(k).push(r);
+  }
+  const node = (r, depth) => {
+    const ch = kids.get(r.id) || [];
+    return `<div class="msg" id="c${r.id}"><details open><summary class="meta"><b>${esc(r.name)}</b> · ${fmtDate(new Date(r.created_at), L)}${ch.length ? ` · ${ch.length}` : ""}</summary>
+<p>${esc(r.body).replace(/\r?\n/g, "<br>")}</p>
+${depth < 8 ? `<details class="reply"><summary>${L.reply}</summary>${commentForm(R, scope, back, r.id)}</details>` : ""}
+${ch.length ? `<div class="kids">${ch.map((c) => node(c, depth + 1)).join("\n")}</div>` : ""}
+</details></div>`;
+  };
+  const top = (kids.get(0) || []).slice().reverse();
+  const list = top.length ? top.map((r) => node(r, 0)).join("\n") : `<p class="meta">${L.noMessages}</p>`;
   return `
 <section id="comentarios">
-${scope === "guestbook" ? "" : `<h2>${L.comments}</h2>`}
+${scope === "guestbook" ? "" : `<h2>${L.discussion}</h2>`}
 ${notice}
-<form method="post" action="/mensajes">
-<input type="hidden" name="scope" value="${esc(scope)}">
-<input type="hidden" name="back" value="${esc(back)}">
-<p><label>${L.name}<br><input name="name" maxlength="60" required></label></p>
-<p><label>${L.message}<br><textarea name="body" rows="5" maxlength="2000" required></textarea></label></p>
-<div class="hp" aria-hidden="true"><label>website<input name="website" tabindex="-1" autocomplete="off"></label></div>
-<p><button type="submit">${L.send}</button></p>
-</form>
+${commentForm(R, scope, back, 0)}
 ${list}
 </section>`;
 }
@@ -316,12 +344,12 @@ function archiveroBody(R) {
     if (!first) html += bunny;
     first = false;
     html += `<details class="grp" open><summary><h2>${esc(group[lang])}</h2></summary>`;
-    if (group.subtitle) html += `<p class="subtitle">${esc(group.subtitle)}</p>`;
+    if (group.subtitle) html += `<p class="subtitle">${esc(group["subtitle_" + lang] || group.subtitle)}</p>`;
     for (const sec of group.sections) {
       html += `<details class="abox" open><summary><h3>${esc(sec[lang])}</h3></summary>`;
       if (sec.items) html += `<ul>${sorted(sec.items).map(itemLi).join("\n")}</ul>`;
       if (sec.pending) {
-        html += `<ul>${sec.pending.map((p) => `<li><i>${esc(p.title.toLowerCase())}</i> <span class="date">— ${L.pending}</span><br><span class="desc">${esc(p.description)}</span></li>`).join("\n")}</ul>`;
+        html += `<ul>${sec.pending.map((p) => `<li><i>${esc(p.title.toLowerCase())}</i> <span class="date">— ${L.pending}</span><br><span class="desc">${esc(p["description_" + lang] || p.description)}</span></li>`).join("\n")}</ul>`;
       }
       html += `</details>`;
     }
@@ -415,7 +443,7 @@ a:hover { color: var(--green); }
 .hero { margin: 0 0 12px; text-align: center; }
 .cap { font-size: 13px; font-style: italic; text-align: center; color: #777; margin: -4px 0 16px; }
 .cap a { color: #8a2a38; }
-.hero img { max-width: 100%; height: auto; border: 3px solid var(--ink); box-sizing: border-box; mix-blend-mode: multiply; }
+.hero img { width: 75%; max-width: 100%; height: auto; border: 3px solid var(--ink); box-sizing: border-box; mix-blend-mode: multiply; }
 ol { padding-left: 2.2rem; }
 li { margin: 4px 0; }
 li::marker { color: var(--green); font-weight: bold; }
@@ -428,6 +456,15 @@ article figcaption { font-size: 14px; text-align: center; }
 article blockquote { margin: 12px 0; padding-left: 14px; border-left: 4px double var(--green); }
 article hr { border: 0; border-top: 3px double var(--red); margin: 22px 0; }
 .msg { border-top: 3px double var(--red); padding-top: 6px; margin-top: 14px; }
+.msg > details > summary { cursor: pointer; list-style: none; }
+.msg > details > summary::-webkit-details-marker { display: none; }
+.msg > details > summary::before { content: "\\25BE\\00a0"; color: var(--green); }
+.msg > details:not([open]) > summary::before { content: "\\25B8\\00a0"; }
+.msg .msg { border-top: 0; margin-top: 8px; padding-top: 0; }
+.msg p { margin: 4px 0; }
+.kids { margin: 6px 0 0 4px; padding-left: 12px; border-left: 2px solid var(--green); }
+.reply > summary { cursor: pointer; font-size: 14px; color: var(--red); text-decoration: underline; display: inline-block; }
+.reply form { max-width: 440px; }
 .msg h3 { color: var(--red); margin: 4px 0; }
 .notice { color: var(--red); font-style: italic; }
 form input, form textarea { font: inherit; width: 100%; box-sizing: border-box; background: #e8e8e8; border: 2px solid var(--green); padding: 4px 6px; color: var(--ink); }
@@ -449,11 +486,11 @@ footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 
 .lang { margin: 8px 0 0; font-size: 14px; }
 .lang a { color: var(--green); }
-.ann { position: absolute; left: 16px; top: 54px; width: 210px; text-align: left; font-size: 14px; line-height: 1.3; box-sizing: border-box; }
+.ann { position: absolute; left: 16px; top: 54px; width: 270px; text-align: left; font-size: 14px; line-height: 1.3; box-sizing: border-box; }
 .ann.narrow { position: relative; left: auto; top: auto; width: auto; max-width: 480px; margin: 0 auto 12px; padding: 0 16px; }
 .ann summary { cursor: pointer; list-style: none; display: inline-block; padding: 2px 12px; border: 2px solid var(--green); color: var(--green); font-weight: bold; font-size: 17px; background: var(--paper); }
 .ann summary::-webkit-details-marker { display: none; }
-.annbody { max-height: 360px; overflow-y: auto; padding-top: 8px; }
+.annbody { max-height: 460px; overflow-y: auto; padding-top: 8px; }
 .ann-item { margin-top: 8px; }
 .ann-item p { margin: 4px 0; }
 .subtitle { font-style: italic; margin: -4px 0 6px; }
@@ -520,7 +557,7 @@ function page(R, title, body, status = 200) {
 <a href="/">${L.writings}</a>
 <a href="/archivero">${L.archivero}</a>
 <a href="/mensajes">${L.messages}</a>
-<a href="/sobre-mi">${L.about}</a>
+<a href="/contacto">${L.about}</a>
 <a href="${SUBSTACK}">${L.substack}</a>
 </nav>
 <main class="main">
@@ -537,12 +574,12 @@ ${body}
   var f = document.querySelector(".frame");
   if (!f) return;
   var ann = document.querySelector("details.ann");
-  function narrow() { return innerWidth < 1100; }
+  function narrow() { return innerWidth < 1160; }
   function place() { if (ann) ann.classList.toggle("narrow", narrow()); }
   function apply(w) {
     place();
     if (innerWidth <= 640) { f.style.width = ""; f.style.maxWidth = ""; return; }
-    var max = narrow() ? innerWidth - 16 : innerWidth - 500;
+    var max = narrow() ? innerWidth - 16 : innerWidth - 620;
     w = Math.max(520, Math.min(w, max));
     f.style.width = w + "px";
     f.style.maxWidth = "none";
