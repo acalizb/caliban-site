@@ -24,7 +24,7 @@
   ],
   "triggers": {
     "crons": [
-      "*/10 * * * *"
+      "0 */6 * * *"
     ]
   },
   "workers_dev": true
