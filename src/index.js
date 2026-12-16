@@ -315,20 +315,21 @@ function archiveroBody(R) {
   for (const group of ARCHIVERO) {
     if (!first) html += bunny;
     first = false;
-    html += `<h2>${esc(group[lang])}</h2>`;
+    html += `<details class="grp" open><summary><h2>${esc(group[lang])}</h2></summary>`;
     if (group.subtitle) html += `<p class="subtitle">${esc(group.subtitle)}</p>`;
     for (const sec of group.sections) {
-      html += `<div class="abox"><h3>${esc(sec[lang])}</h3>`;
+      html += `<details class="abox" open><summary><h3>${esc(sec[lang])}</h3></summary>`;
       if (sec.items) html += `<ul>${sorted(sec.items).map(itemLi).join("\n")}</ul>`;
       if (sec.pending) {
         html += `<ul>${sec.pending.map((p) => `<li><i>${esc(p.title.toLowerCase())}</i> <span class="date">— ${L.pending}</span><br><span class="desc">${esc(p.description)}</span></li>`).join("\n")}</ul>`;
       }
-      html += `</div>`;
+      html += `</details>`;
     }
+    html += `</details>`;
   }
   const rest = (feed?.items || []).filter((i) => !used.has(i.slug) && !ARCHIVERO.some((g) => g.sections.some((s) => (s.items || []).includes(i.slug))));
   if (rest.length) {
-    html += bunny + `<h2>${L.unsorted}</h2><div class="abox"><ul>${rest.map((i) => itemLi(i.slug)).join("\n")}</ul></div>`;
+    html += bunny + `<details class="grp" open><summary><h2>${L.unsorted}</h2></summary><ul>${rest.map((i) => itemLi(i.slug)).join("\n")}</ul></details>`;
   }
   return html;
 }
@@ -395,10 +396,10 @@ a:visited { color: #7a1c2c; }
 a:hover { color: var(--green); }
 .frame { position: relative; box-sizing: border-box; width: 760px; max-width: 94%; margin: 0 auto; padding: 0 24px;
   background-color: var(--paper); }
-.edge { position: absolute; top: 0; bottom: 0; width: 22px; filter: url(#rough); cursor: ew-resize; touch-action: none; z-index: 2;
+.edge { position: absolute; top: 0; bottom: 0; width: 22px; cursor: ew-resize; touch-action: none; z-index: 2;
   background: repeating-linear-gradient(90deg, var(--ink) 0 3px, var(--green) 3px 10px, var(--ink) 10px 12px, var(--green) 12px 19px, var(--ink) 19px 22px); }
 .edge.l { left: 0; } .edge.r { right: 0; }
-.bar { height: 24px; margin: 0 -24px; filter: url(#rough);
+.bar { height: 24px; margin: 0 -24px;
   background: linear-gradient(var(--ink) 0 3px, var(--green) 3px 10px, var(--ink) 10px 12px, var(--green) 12px 19px, var(--ink) 19px 22px, transparent 22px); }
 .bar.b { transform: scaleY(-1); }
 .scroll { height: 0; margin: 0 -2px; border-top: 7px double var(--red); }
@@ -448,8 +449,8 @@ footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 
 .lang { margin: 8px 0 0; font-size: 14px; }
 .lang a { color: var(--green); }
-.ann { position: absolute; right: 100%; top: 40px; width: 210px; margin-right: 18px; text-align: left; font-size: 14px; line-height: 1.3; padding: 6px 12px 10px; box-sizing: border-box; }
-.ann.narrow { position: relative; right: auto; top: auto; width: auto; margin: 10px 8px; }
+.ann { position: absolute; left: 16px; top: 54px; width: 210px; text-align: left; font-size: 14px; line-height: 1.3; box-sizing: border-box; }
+.ann.narrow { position: relative; left: auto; top: auto; width: auto; max-width: 480px; margin: 0 auto 12px; padding: 0 16px; }
 .ann summary { cursor: pointer; list-style: none; display: inline-block; padding: 2px 12px; border: 2px solid var(--green); color: var(--green); font-weight: bold; font-size: 17px; background: var(--paper); }
 .ann summary::-webkit-details-marker { display: none; }
 .annbody { max-height: 360px; overflow-y: auto; padding-top: 8px; }
@@ -466,8 +467,13 @@ a.footnote-anchor, .footnote-anchor { vertical-align: super; font-size: .7em; li
 .footnote { margin: 6px 0; }
 .footnote > * { display: inline; }
 .footnote-content p { display: inline; margin: 0; }
+.grp > summary, .abox > summary { cursor: pointer; list-style: none; }
+.grp > summary::-webkit-details-marker, .abox > summary::-webkit-details-marker { display: none; }
+.grp > summary h2, .abox > summary h3 { display: inline; }
+.grp > summary::before, .abox > summary::before { content: "\\25BE\\00a0"; color: var(--green); font-size: 14px; }
+.grp:not([open]) > summary::before, .abox:not([open]) > summary::before { content: "\\25B8\\00a0"; }
 .abox { margin: 10px 0; }
-.conejo { display: flex; align-items: center; justify-content: center; gap: 40px; margin: 22px 0 14px; }
+.conejo { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 22px 0 14px; }
 .conejo::before, .conejo::after { content: ""; width: 38px; border-top: 3px solid var(--gold); }
 .conejo img { width: 80px; height: auto; mix-blend-mode: multiply; }
 .ann > * { position: relative; }
@@ -499,8 +505,8 @@ function page(R, title, body, status = 200) {
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-2%" y="-10%" width="104%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="5"/></filter></svg>
-<div class="frame">
 <details class="ann" open><summary>${L.announcements}</summary><div class="annbody">${announcementsHtml(R)}</div></details>
+<div class="frame">
 <div class="edge l" title="${esc(L.resizeHint)}"></div><div class="edge r" title="${esc(L.resizeHint)}"></div>
 <div class="bar"></div>
 <div class="head">
@@ -530,16 +536,20 @@ ${body}
 (function () {
   var f = document.querySelector(".frame");
   if (!f) return;
+  var ann = document.querySelector("details.ann");
+  function narrow() { return innerWidth < 1100; }
+  function place() { if (ann) ann.classList.toggle("narrow", narrow()); }
   function apply(w) {
+    place();
     if (innerWidth <= 640) { f.style.width = ""; f.style.maxWidth = ""; return; }
-    w = Math.max(520, Math.min(w, innerWidth - 16));
+    var max = narrow() ? innerWidth - 16 : innerWidth - 500;
+    w = Math.max(520, Math.min(w, max));
     f.style.width = w + "px";
     f.style.maxWidth = "none";
-    place();
   }
-  var ann = document.querySelector("details.ann");
-  function place() { if (ann) ann.classList.toggle("narrow", f.getBoundingClientRect().left < 250); }
-  place();
+  var saved = 760;
+  try { saved = +localStorage.getItem("cw") || 760; } catch (e) {}
+  apply(saved);
   var side = document.querySelector(".side"), face = document.querySelector(".face");
   if (side && face) {
     try { if (localStorage.getItem("nav") === "0") side.classList.add("closed"); } catch (e) {}
@@ -548,7 +558,6 @@ ${body}
       try { localStorage.setItem("nav", c ? "0" : "1"); } catch (e) {}
     });
   }
-  try { var saved = localStorage.getItem("cw"); if (saved) apply(+saved); } catch (e) {}
   document.querySelectorAll(".edge").forEach(function (edge) {
     edge.addEventListener("pointerdown", function (ev) {
       if (innerWidth <= 640) return;
@@ -564,7 +573,7 @@ ${body}
       edge.addEventListener("pointerup", up);
     });
   });
-  addEventListener("resize", function () { place(); try { var w = localStorage.getItem("cw"); if (w) apply(+w); } catch (e) {} });
+  addEventListener("resize", function () { var w = 760; try { w = +localStorage.getItem("cw") || 760; } catch (e) {} apply(w); });
   var d = document.querySelector("details.ann");
   if (d) {
     try { if (localStorage.getItem("ann") === "0") d.open = false; } catch (e) {}
