@@ -310,7 +310,11 @@ function archiveroBody(R) {
   };
   const sorted = (slugs) => [...slugs].sort((a, b) => (bySlug.get(b)?.date || 0) - (bySlug.get(a)?.date || 0));
   let html = "";
+  const bunny = `<p class="conejo"><a href="${CODEX_PDF}#page=42" target="_blank" rel="noopener"><img src="/conejo.png" alt="" width="110" height="77"></a></p>`;
+  let first = true;
   for (const group of ARCHIVERO) {
+    if (!first) html += bunny;
+    first = false;
     html += `<h2>${esc(group[lang])}</h2>`;
     if (group.subtitle) html += `<p class="subtitle">${esc(group.subtitle)}</p>`;
     for (const sec of group.sections) {
@@ -324,7 +328,7 @@ function archiveroBody(R) {
   }
   const rest = (feed?.items || []).filter((i) => !used.has(i.slug) && !ARCHIVERO.some((g) => g.sections.some((s) => (s.items || []).includes(i.slug))));
   if (rest.length) {
-    html += `<h2>${L.unsorted}</h2><div class="abox"><ul>${rest.map((i) => itemLi(i.slug)).join("\n")}</ul></div>`;
+    html += bunny + `<h2>${L.unsorted}</h2><div class="abox"><ul>${rest.map((i) => itemLi(i.slug)).join("\n")}</ul></div>`;
   }
   return html;
 }
@@ -462,10 +466,11 @@ a.footnote-anchor, .footnote-anchor { vertical-align: super; font-size: .7em; li
 .footnote { margin: 6px 0; }
 .footnote > * { display: inline; }
 .footnote-content p { display: inline; margin: 0; }
-.abox { position: relative; padding: 4px 16px 8px; margin: 14px 0; }
-.abox::before, .ann::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--gold); pointer-events: none; }
-.abox > *, .ann > * { position: relative; }
-.abox h3 { margin-top: 6px; }
+.abox { margin: 10px 0; }
+.conejo { text-align: center; margin: 22px 0 6px; }
+.conejo img { width: 110px; height: auto; mix-blend-mode: multiply; }
+.ann::before { content: ""; position: absolute; inset: 0; border: 1.5px solid var(--gold); pointer-events: none; }
+.ann > * { position: relative; }
 .face { display: block; margin: 0 auto 6px; padding: 4px; background: none; border: 0; cursor: pointer; }
 .face img { width: 46px; height: auto; display: block; mix-blend-mode: multiply; }
 .side.closed { width: 64px; }
