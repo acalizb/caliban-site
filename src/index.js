@@ -703,7 +703,7 @@ footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 .lang { margin: 8px 0 0; font-size: 14px; }
 .lang a { color: var(--green); }
 .ann { position: absolute; left: 16px; top: 54px; width: 270px; text-align: left; font-size: 14px; line-height: 1.3; box-sizing: border-box; }
-.annedge { position: absolute; top: 0; bottom: 0; right: -6px; width: 12px; cursor: ew-resize; touch-action: none; }
+.ann > .annedge { position: absolute; top: 0; bottom: 0; right: -6px; width: 12px; cursor: ew-resize; touch-action: none; }
 .ann:not([open]) .annedge { display: none; }
 .ann:not([open]) { width: auto; }
 .ann.narrow .annedge { display: none; }
