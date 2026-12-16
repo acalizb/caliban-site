@@ -180,7 +180,7 @@ async function getMeta(slug, ctx) {
 async function getSubComments(id, ctx) {
   if (!id) return [];
   try {
-    const j = await fetchJson(`${SUBSTACK}/api/v1/post/${id}/comments?token=&all_comments=true&sort=oldest_first`, ctx, 600);
+    const j = await fetchJson(`${SUBSTACK}/api/v1/post/${id}/comments?token=&all_comments=true&sort=best_first`, ctx, 600);
     return j.comments || [];
   } catch {
     return [];
