@@ -796,36 +796,44 @@ ${body}
   var f = document.querySelector(".frame");
   if (!f) return;
   var ann = document.querySelector("details.ann");
-  var MINL = 310;
+  var MINW = 120, annPref = 270;
   function narrow() { return innerWidth < 1160; }
-  var annW = 0;
-  function place() { if (ann) { ann.classList.toggle("narrow", narrow()); ann.style.width = narrow() || !annW ? "" : annW + "px"; } }
   var st = { l: null, w: 760 };
-  try { st.w = +localStorage.getItem("cw") || 760; var sl = localStorage.getItem("cl"); if (sl !== null && sl !== "") st.l = +sl; } catch (e) {}
-  function minL() { return narrow() || !ann ? 8 : Math.ceil(ann.getBoundingClientRect().right) + 24; }
-  try { var aw = +localStorage.getItem("aw"); if (aw) annW = Math.max(150, Math.min(aw, 420)); } catch (e) {}
-  var annEdge = document.querySelector(".annedge");
-  if (annEdge) annEdge.addEventListener("pointerdown", function (ev) {
-    ev.preventDefault();
-    annEdge.setPointerCapture(ev.pointerId);
-    function mv(m) { annW = Math.max(150, Math.min(m.clientX - 16, 420)); layout(); }
-    function up2() {
-      annEdge.removeEventListener("pointermove", mv); annEdge.removeEventListener("pointerup", up2);
-      try { localStorage.setItem("aw", annW); } catch (e) {}
-    }
-    annEdge.addEventListener("pointermove", mv); annEdge.addEventListener("pointerup", up2);
-  });
-  if (ann) ann.addEventListener("toggle", function () { layout(); });
+  try {
+    st.w = +localStorage.getItem("cw") || 760;
+    var sl = localStorage.getItem("cl"); if (sl !== null && sl !== "") st.l = +sl;
+    var aw = +localStorage.getItem("aw"); if (aw) annPref = Math.max(MINW, Math.min(aw, 420));
+  } catch (e) {}
+  function annOpen() { return ann && ann.open; }
+  // Leftmost the frame can go: the announcements box shrinks as the frame closes in on it, down to MINW.
+  function minL() { return narrow() || !ann ? 8 : (annOpen() ? 16 + MINW : 16 + 110) + 24; }
   function layout() {
-    place();
-    if (innerWidth <= 640) { f.style.width = ""; f.style.maxWidth = ""; f.style.marginLeft = ""; f.style.marginRight = ""; return; }
+    if (ann) ann.classList.toggle("narrow", narrow());
+    if (innerWidth <= 640) { f.style.width = ""; f.style.maxWidth = ""; f.style.marginLeft = ""; f.style.marginRight = ""; if (ann) ann.style.width = ""; return; }
     var w = Math.max(520, Math.min(st.w, innerWidth - 16 - minL()));
     var l = st.l === null ? (innerWidth - w) / 2 : st.l;
     l = Math.max(minL(), Math.min(l, innerWidth - 16 - w));
     f.style.marginLeft = l + "px"; f.style.marginRight = "0";
     f.style.width = w + "px"; f.style.maxWidth = "none";
+    if (ann) ann.style.width = narrow() || !annOpen() ? "" : Math.max(MINW, Math.min(annPref, l - 40)) + "px";
     return [l, w];
   }
+  var annEdge = document.querySelector(".annedge");
+  if (annEdge) annEdge.addEventListener("pointerdown", function (ev) {
+    ev.preventDefault();
+    annEdge.setPointerCapture(ev.pointerId);
+    function mv(m) {
+      annPref = Math.max(MINW, Math.min(m.clientX - 16, 420));
+      var cur = layout();
+      if (cur && cur[0] < annPref + 40) { st.l = annPref + 40; layout(); }
+    }
+    function up2() {
+      annEdge.removeEventListener("pointermove", mv); annEdge.removeEventListener("pointerup", up2);
+      try { localStorage.setItem("aw", annPref); localStorage.setItem("cw", Math.round(st.w)); localStorage.setItem("cl", st.l === null ? "" : Math.round(st.l)); } catch (e) {}
+    }
+    annEdge.addEventListener("pointermove", mv); annEdge.addEventListener("pointerup", up2);
+  });
+  if (ann) ann.addEventListener("toggle", function () { layout(); });
   layout();
   var side = document.querySelector(".side"), face = document.querySelector(".face");
   if (side && face) {
