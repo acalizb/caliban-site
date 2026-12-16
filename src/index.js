@@ -70,6 +70,10 @@ export default {
     const feedUrl = (env && env.FEED_URL) || `${SUBSTACK}/feed`;
     const lang = getLang(request);
 
+    if (url.hostname === "www.acb-letras.com") {
+      return Response.redirect(`https://acb-letras.com${url.pathname}${url.search}`, 301);
+    }
+
     const lm = path.match(/^\/lang\/(en|es)$/);
     if (lm) {
       let back = url.searchParams.get("back") || "/";
@@ -528,10 +532,12 @@ ${post.subtitle ? `<p class="stl big">${esc(post.subtitle)}</p>` : ""}
 <article>
 ${content}
 </article>
+<hr class="gold">
 ${comments}
+<hr class="gold">
 <p class="meta">— <a href="${esc(post.link)}">${L.readOnSubstack}</a> · <a href="${esc(post.link)}/comments">${L.commentsOnSubstack}</a> · <a href="/">${L.allWritings}</a></p>
 ${share}
-${tagLine}`;
+${tagLine ? `<hr class="gold">${tagLine}` : ""}`;
 }
 
 // Strip Substack's widgets and make links point at this site.
@@ -611,19 +617,20 @@ article figure { margin: 18px 0; }
 article figcaption { font-size: 14px; text-align: center; }
 article blockquote { margin: 12px 0; padding-left: 14px; border-left: 4px double var(--green); }
 article hr { border: 0; border-top: 3px double var(--red); margin: 22px 0; }
-.msg { border-top: 3px double var(--red); padding-top: 6px; margin-top: 14px; }
+.msg { margin-top: 12px; font-size: 15px; line-height: 1.3; }
+hr.gold { border: 0; border-top: 2px solid var(--gold); margin: 22px 0 14px; }
 .msg > details > summary { cursor: pointer; list-style: none; }
 .msg > details > summary::-webkit-details-marker { display: none; }
 .msg > details > summary::before { content: "\\25BE\\00a0"; color: var(--green); }
 .msg > details:not([open]) > summary::before { content: "\\25B8\\00a0"; }
-.msg .msg { border-top: 0; margin-top: 8px; padding-top: 0; }
+.msg .msg { margin-top: 8px; }
 .msg p { margin: 4px 0; }
 .search { margin: 0 12px 6px; }
 .search input { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; background: #e8e8e8; border: 2px solid var(--green); padding: 2px 6px; color: var(--ink); }
 .side.closed .search { display: none; }
 .bigsearch input { width: 70%; }
 .tagline, .share { margin: 2px 0; }
-.sbc { margin-top: 16px; border-top: 3px double var(--red); padding-top: 6px; }
+.sbc { margin-top: 16px; font-size: 15px; }
 .sbc > summary { cursor: pointer; }
 .kids { margin: 6px 0 0 4px; padding-left: 12px; border-left: 2px solid var(--green); }
 .reply > summary { cursor: pointer; font-size: 14px; color: var(--red); text-decoration: underline; display: inline-block; }
@@ -651,6 +658,10 @@ footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 .lang { margin: 8px 0 0; font-size: 14px; }
 .lang a { color: var(--green); }
 .ann { position: absolute; left: 16px; top: 54px; width: 270px; text-align: left; font-size: 14px; line-height: 1.3; box-sizing: border-box; }
+.annedge { position: absolute; top: 0; bottom: 0; right: -6px; width: 12px; cursor: ew-resize; touch-action: none; }
+.ann:not([open]) .annedge { display: none; }
+.ann:not([open]) { width: auto; }
+.ann.narrow .annedge { display: none; }
 .ann.narrow { position: relative; left: auto; top: auto; width: auto; max-width: 480px; margin: 0 auto 12px; padding: 0 16px; }
 .ann summary { cursor: pointer; list-style: none; display: inline-block; padding: 2px 12px; border: 2px solid var(--green); color: var(--green); font-weight: bold; font-size: 17px; background: var(--paper); }
 .ann summary::-webkit-details-marker { display: none; }
@@ -706,7 +717,7 @@ function page(R, title, body, status = 200) {
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-2%" y="-10%" width="104%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="5"/></filter></svg>
-<details class="ann" open><summary>${L.announcements}</summary><div class="annbody">${announcementsHtml(R)}</div></details>
+<details class="ann" open><summary>${L.announcements}</summary><div class="annbody">${announcementsHtml(R)}</div><div class="annedge" title="${esc(L.resizeHint)}"></div></details>
 <div class="frame">
 <div class="edge l" title="${esc(L.resizeHint)}"></div><div class="edge r" title="${esc(L.resizeHint)}"></div>
 <div class="bar"></div>
@@ -742,10 +753,24 @@ ${body}
   var ann = document.querySelector("details.ann");
   var MINL = 310;
   function narrow() { return innerWidth < 1160; }
-  function place() { if (ann) ann.classList.toggle("narrow", narrow()); }
+  var annW = 0;
+  function place() { if (ann) { ann.classList.toggle("narrow", narrow()); ann.style.width = narrow() || !annW ? "" : annW + "px"; } }
   var st = { l: null, w: 760 };
   try { st.w = +localStorage.getItem("cw") || 760; var sl = localStorage.getItem("cl"); if (sl !== null && sl !== "") st.l = +sl; } catch (e) {}
-  function minL() { return narrow() ? 8 : MINL; }
+  function minL() { return narrow() || !ann ? 8 : Math.ceil(ann.getBoundingClientRect().right) + 24; }
+  try { var aw = +localStorage.getItem("aw"); if (aw) annW = Math.max(150, Math.min(aw, 420)); } catch (e) {}
+  var annEdge = document.querySelector(".annedge");
+  if (annEdge) annEdge.addEventListener("pointerdown", function (ev) {
+    ev.preventDefault();
+    annEdge.setPointerCapture(ev.pointerId);
+    function mv(m) { annW = Math.max(150, Math.min(m.clientX - 16, 420)); layout(); }
+    function up2() {
+      annEdge.removeEventListener("pointermove", mv); annEdge.removeEventListener("pointerup", up2);
+      try { localStorage.setItem("aw", annW); } catch (e) {}
+    }
+    annEdge.addEventListener("pointermove", mv); annEdge.addEventListener("pointerup", up2);
+  });
+  if (ann) ann.addEventListener("toggle", function () { layout(); });
   function layout() {
     place();
     if (innerWidth <= 640) { f.style.width = ""; f.style.maxWidth = ""; f.style.marginLeft = ""; f.style.marginRight = ""; return; }
