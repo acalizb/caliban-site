@@ -14,7 +14,7 @@ const STR = {
     htmlLang: "es",
     writings: "escritos", archivero: "archivero", messages: "mensajes", about: "sobre mí", substack: "substack",
     announcements: "anuncios", noAnnouncements: "todavía no hay anuncios.",
-    langToggle: "i don't know english",
+    langToggle: "english, please",
     welcome: `bienvenidx. aquí están mis escritos, del más reciente al más antiguo. también salen por <a href="${SUBSTACK}">substack</a>, donde puedes suscribirte.`,
     caption: `un sacrificio (pozole) en honor al Movimiento — <a href="${CODEX_PDF}">del códice borgia</a>`,
     readOnSubstack: "leer en substack", commentsOnSubstack: "comentarios en substack", allWritings: "todos los escritos",
@@ -23,7 +23,7 @@ const STR = {
     notices: { vacio: "escribe tu nombre y un mensaje.", enlaces: "máximo dos enlaces por mensaje.", rapido: "demasiados mensajes seguidos. intenta de nuevo más tarde." },
     notFound: `no hay nada aquí. <a href="/">volver a los escritos</a>.`,
     unavailable: `no se pueden cargar los escritos ahora. léelos en <a href="${SUBSTACK}">substack</a>.`,
-    pending: "pendiente", unsorted: "sin clasificar", resizeHint: "arrastra para ajustar el ancho",
+    pending: "pendiente", unsorted: "sin clasificar", menu: "menú", resizeHint: "arrastra para ajustar el ancho",
     aboutHtml: `
 <p>hola y bienvenidx! me llamo andrés cáliz y este es mi blog / archivo semi-actualizado de algunos de mis proyectos personales literarios y filosóficos.</p>
 <p>me pueden contactar por email <a href="mailto:ancaliz06@gmail.com">ancaliz06@gmail.com</a> o telepáticamente.</p>`,
@@ -33,7 +33,7 @@ const STR = {
     htmlLang: "en",
     writings: "writings", archivero: "archive", messages: "messages", about: "about me", substack: "substack",
     announcements: "announcements", noAnnouncements: "no announcements yet.",
-    langToggle: "back to spanish",
+    langToggle: "español, por favor",
     welcome: `welcome. here are my writings, newest first. they also go out on <a href="${SUBSTACK}">substack</a>, where you can subscribe.`,
     caption: `a sacrifice (pozole) in honor of the Movement — <a href="${CODEX_PDF}">from the borgia codex</a>`,
     readOnSubstack: "read on substack", commentsOnSubstack: "comments on substack", allWritings: "all writings",
@@ -42,7 +42,7 @@ const STR = {
     notices: { vacio: "write your name and a message.", enlaces: "two links per message at most.", rapido: "too many messages in a row. try again later." },
     notFound: `nothing here. <a href="/">back to the writings</a>.`,
     unavailable: `the writings can't be loaded right now. read them on <a href="${SUBSTACK}">substack</a>.`,
-    pending: "forthcoming", unsorted: "unsorted", resizeHint: "drag to adjust the width",
+    pending: "forthcoming", unsorted: "unsorted", menu: "menu", resizeHint: "drag to adjust the width",
     aboutHtml: `
 <p>hello and welcome! my name is andrés cáliz and this is my blog / semi-updated archive of some of my personal literary and philosophical projects.</p>
 <p>you can contact me by email at <a href="mailto:ancaliz06@gmail.com">ancaliz06@gmail.com</a> or telepathically.</p>`,
@@ -279,10 +279,14 @@ function announcementsHtml(R) {
 
 // ---------- pages ----------
 
+function subHtml(i) {
+  return i.subtitle ? `<br><span class="stl">${esc(i.subtitle)}</span>` : "";
+}
+
 function indexBody(R) {
   const { L, feed } = R;
   const list = feed.items.map((i) =>
-    `<li><a href="/p/${esc(i.slug)}"><i>${esc(i.title.toLowerCase())}</i></a> <span class="date">— ${fmtDate(i.date, L)}</span></li>`
+    `<li><a href="/p/${esc(i.slug)}"><i>${esc(i.title.toLowerCase())}</i></a> <span class="date">— ${fmtDate(i.date, L)}</span>${subHtml(i)}</li>`
   ).join("\n");
   return `
 <p class="hero"><img src="/codex.jpg" alt="" width="990" height="516"></p>
@@ -302,7 +306,7 @@ function archiveroBody(R) {
     const i = bySlug.get(slug);
     if (!i) return "";
     used.add(slug);
-    return `<li><a href="/p/${esc(i.slug)}"><i>${esc(i.title.toLowerCase())}</i></a> <span class="date">— ${fmtDate(i.date, L)}</span></li>`;
+    return `<li><a href="/p/${esc(i.slug)}"><i>${esc(i.title.toLowerCase())}</i></a> <span class="date">— ${fmtDate(i.date, L)}</span>${subHtml(i)}</li>`;
   };
   const sorted = (slugs) => [...slugs].sort((a, b) => (bySlug.get(b)?.date || 0) - (bySlug.get(a)?.date || 0));
   let html = "";
@@ -310,16 +314,17 @@ function archiveroBody(R) {
     html += `<h2>${esc(group[lang])}</h2>`;
     if (group.subtitle) html += `<p class="subtitle">${esc(group.subtitle)}</p>`;
     for (const sec of group.sections) {
-      html += `<h3>${esc(sec[lang])}</h3>`;
+      html += `<div class="abox"><h3>${esc(sec[lang])}</h3>`;
       if (sec.items) html += `<ul>${sorted(sec.items).map(itemLi).join("\n")}</ul>`;
       if (sec.pending) {
         html += `<ul>${sec.pending.map((p) => `<li><i>${esc(p.title.toLowerCase())}</i> <span class="date">— ${L.pending}</span><br><span class="desc">${esc(p.description)}</span></li>`).join("\n")}</ul>`;
       }
+      html += `</div>`;
     }
   }
   const rest = (feed?.items || []).filter((i) => !used.has(i.slug) && !ARCHIVERO.some((g) => g.sections.some((s) => (s.items || []).includes(i.slug))));
   if (rest.length) {
-    html += `<h2>${L.unsorted}</h2><ul>${rest.map((i) => itemLi(i.slug)).join("\n")}</ul>`;
+    html += `<h2>${L.unsorted}</h2><div class="abox"><ul>${rest.map((i) => itemLi(i.slug)).join("\n")}</ul></div>`;
   }
   return html;
 }
@@ -330,7 +335,8 @@ async function postBody(R, post, env, url) {
   const rows = await getMessages(env, `p:${post.slug}`);
   const comments = commentsHtml(R, `p:${post.slug}`, rows, `/p/${post.slug}`, url.searchParams.get("e"));
   return `
-<p class="meta">${fmtDate(post.date, L)}${post.subtitle ? ` · <i>${esc(post.subtitle.toLowerCase())}</i>` : ""}</p>
+${post.subtitle ? `<p class="stl big">${esc(post.subtitle)}</p>` : ""}
+<p class="meta">${fmtDate(post.date, L)}</p>
 <article>
 ${content}
 </article>
@@ -372,7 +378,7 @@ async function cleanContent(html) {
 }
 
 const CSS = `
-:root { --paper: #d9d9d9; --ink: #1d1a17; --red: #9b1c2e; --green: #3f5a48; }
+:root { --paper: #d9d9d9; --ink: #1d1a17; --red: #9b1c2e; --green: #3f5a48; --gold: #c8962a; }
 html { background-color: #d9d9d9; }
 :root {
   --grain: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .2 0 0 0 0 .2 0 0 0 0 .2 1.3 0 0 0 -.5'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -397,7 +403,7 @@ a:hover { color: var(--green); }
 .head h1 a { color: var(--red); text-decoration: none; }
 .head .sub { font-size: 16px; margin: 0; font-style: italic; }
 .cols { display: flex; }
-.side { width: 178px; flex: none; text-align: center; font-size: 16px; border-right: 7px double var(--red); padding: 10px 0; }
+.side { width: 178px; flex: none; transition: width .15s; text-align: center; font-size: 16px; border-right: 7px double var(--red); padding: 10px 0; }
 .side > a { display: block; padding: 22px 6px; }
 .main { flex: 1; min-width: 0; padding: 14px 18px 24px; }
 .main h2 { font-size: 22px; font-weight: bold; color: var(--red); margin: 18px 0 8px; }
@@ -427,7 +433,6 @@ form button:hover { background: var(--green); }
 footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 @media (max-width: 600px) {
   .edge { cursor: default; }
-  .ann { margin: 4px 8px 10px; }
   .frame { padding: 0 20px; }
   .bar { margin: 0 -20px; }
   .edge { width: 18px; }
@@ -439,18 +444,32 @@ footer { text-align: center; font-size: 13px; padding: 12px; color: #444; }
 
 .lang { margin: 8px 0 0; font-size: 14px; }
 .lang a { color: var(--green); }
-.ann { margin: 18px 8px 8px; text-align: left; border: 2px solid var(--green); background: #e2e2e2; font-size: 14px; line-height: 1.3; }
-.ann summary { cursor: pointer; padding: 4px 8px; background: var(--green); color: #e8e8e8; font-weight: bold; list-style: none; }
+.ann { position: absolute; right: 100%; top: 40px; width: 210px; margin-right: 18px; text-align: left; font-size: 14px; line-height: 1.3; padding: 6px 12px 10px; box-sizing: border-box; }
+.ann.narrow { position: relative; right: auto; top: auto; width: auto; margin: 10px 8px; }
+.ann summary { cursor: pointer; list-style: none; display: inline-block; padding: 2px 12px; border: 2px solid var(--green); color: var(--green); font-weight: bold; font-size: 17px; background: var(--paper); }
 .ann summary::-webkit-details-marker { display: none; }
-.ann summary::before { content: "\\25BE  "; }
-.ann:not([open]) summary::before { content: "\\25B8  "; }
-.annbody { max-height: 260px; overflow-y: auto; padding: 4px 8px 8px; }
+.annbody { max-height: 360px; overflow-y: auto; padding-top: 8px; }
 .ann-item { margin-top: 8px; }
 .ann-item p { margin: 4px 0; }
 .subtitle { font-style: italic; margin: -4px 0 6px; }
 .main h3 { font-size: 18px; color: var(--green); margin: 14px 0 4px; }
 .main ul { padding-left: 1.6rem; margin: 4px 0 10px; }
 .desc { font-size: 14px; color: #555; }
+.stl { font-style: italic; font-size: 15px; color: #555; }
+.stl.big { font-size: 18px; margin: 0 0 4px; }
+a.footnote-anchor, .footnote-anchor { vertical-align: super; font-size: .7em; line-height: 0; text-decoration: none; font-weight: bold; padding: 0 1px; }
+.footnote-number { font-weight: bold; color: var(--green); text-decoration: none; margin-right: 6px; }
+.footnote { margin: 6px 0; }
+.footnote > * { display: inline; }
+.footnote-content p { display: inline; margin: 0; }
+.abox { position: relative; padding: 4px 16px 8px; margin: 14px 0; }
+.abox::before, .ann::before { content: ""; position: absolute; inset: 0; border: 3px solid var(--gold); background: rgba(214,165,48,.13); filter: url(#rough); pointer-events: none; }
+.abox > *, .ann > * { position: relative; }
+.abox h3 { margin-top: 6px; }
+.face { display: block; margin: 0 auto 6px; padding: 4px; background: none; border: 0; cursor: pointer; }
+.face img { width: 46px; height: auto; display: block; mix-blend-mode: multiply; }
+.side.closed { width: 64px; }
+.side.closed > a { display: none; }
 html.en { filter: invert(1) hue-rotate(180deg); }
 html.en img { filter: invert(1) hue-rotate(180deg); }
 `;
@@ -476,22 +495,22 @@ function page(R, title, body, status = 200) {
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="rough" x="-2%" y="-10%" width="104%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="7" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="5"/></filter></svg>
 <div class="frame">
+<details class="ann" open><summary>${L.announcements}</summary><div class="annbody">${announcementsHtml(R)}</div></details>
 <div class="edge l" title="${esc(L.resizeHint)}"></div><div class="edge r" title="${esc(L.resizeHint)}"></div>
 <div class="bar"></div>
 <div class="head">
 <h1><a href="/">${esc(R.siteTitle.toLowerCase())}</a></h1>
 <p class="sub">${esc(R.desc.toLowerCase())}</p>
-<p class="lang"><a href="/lang/${other}?back=${encodeURIComponent(R.path)}">${L.langToggle}</a></p>
 </div>
 <div class="scroll"></div>
 <div class="cols">
 <nav class="side">
+<button class="face" type="button" aria-label="${esc(L.menu)}" title="${esc(L.menu)}"><img src="/face.png" alt="" width="46" height="39"></button>
 <a href="/">${L.writings}</a>
 <a href="/archivero">${L.archivero}</a>
 <a href="/mensajes">${L.messages}</a>
 <a href="/sobre-mi">${L.about}</a>
 <a href="${SUBSTACK}">${L.substack}</a>
-<details class="ann" open><summary>${L.announcements}</summary><div class="annbody">${announcementsHtml(R)}</div></details>
 </nav>
 <main class="main">
 ${showH2 ? `<h2 style="margin-top:0">${esc(String(title).toLowerCase())}</h2>` : ""}
@@ -501,7 +520,7 @@ ${body}
 <div class="scroll"></div>
 <div class="bar b"></div>
 </div>
-<footer>— calibán de las letras</footer>
+<footer><a class="langlink" href="/lang/${other}?back=${encodeURIComponent(R.path)}">${L.langToggle}</a></footer>
 <script>
 (function () {
   var f = document.querySelector(".frame");
@@ -511,6 +530,18 @@ ${body}
     w = Math.max(520, Math.min(w, innerWidth - 16));
     f.style.width = w + "px";
     f.style.maxWidth = "none";
+    place();
+  }
+  var ann = document.querySelector("details.ann");
+  function place() { if (ann) ann.classList.toggle("narrow", f.getBoundingClientRect().left < 250); }
+  place();
+  var side = document.querySelector(".side"), face = document.querySelector(".face");
+  if (side && face) {
+    try { if (localStorage.getItem("nav") === "0") side.classList.add("closed"); } catch (e) {}
+    face.addEventListener("click", function () {
+      var c = side.classList.toggle("closed");
+      try { localStorage.setItem("nav", c ? "0" : "1"); } catch (e) {}
+    });
   }
   try { var saved = localStorage.getItem("cw"); if (saved) apply(+saved); } catch (e) {}
   document.querySelectorAll(".edge").forEach(function (edge) {
@@ -528,7 +559,7 @@ ${body}
       edge.addEventListener("pointerup", up);
     });
   });
-  addEventListener("resize", function () { try { var w = localStorage.getItem("cw"); if (w) apply(+w); } catch (e) {} });
+  addEventListener("resize", function () { place(); try { var w = localStorage.getItem("cw"); if (w) apply(+w); } catch (e) {} });
   var d = document.querySelector("details.ann");
   if (d) {
     try { if (localStorage.getItem("ann") === "0") d.open = false; } catch (e) {}
