@@ -1,6 +1,7 @@
 import { ANNOUNCEMENTS } from "./announcements.js";
 import { ARCHIVERO } from "./archivero.js";
 import { ETIQUETAS } from "./etiquetas.js";
+import { SUBSTACK_COMENTARIOS } from "./substack-comentarios.js";
 
 // calibán de las letras: a plain website that mirrors the Substack feed.
 // Substack stays the place to write; this site reads /feed and re-renders it.
@@ -193,16 +194,14 @@ async function getMeta(slug, ctx) {
   }
 }
 
-let DEBUG = "";
-async function getSubComments(id, ctx) {
-  if (!id) return [];
-  try {
-    const j = await fetchJson(`${SUBSTACK}/api/v1/post/${id}/comments?token=&all_comments=true&sort=best_first`, ctx, 600);
-    return j.comments || [];
-  } catch (e) {
-    DEBUG = String(e);
-    return [];
+async function getSubComments(id, slug, ctx) {
+  if (id) {
+    try {
+      const j = await fetchJson(`${SUBSTACK}/api/v1/post/${id}/comments?token=&all_comments=true&sort=best_first`, ctx, 600);
+      if ((j.comments || []).length) return j.comments;
+    } catch {}
   }
+  return SUBSTACK_COMENTARIOS[slug] || [];
 }
 
 function tagsFor(slug, substackTags) {
@@ -370,7 +369,7 @@ ${imported}
 function importedHtml(R, list) {
   const count = (l) => l.reduce((n, c) => n + (c.deleted ? 0 : 1) + count(c.children || []), 0);
   const total = count(list);
-  if (!total) return `<!-- sbc empty ${list.length} ${DEBUG} -->`;
+  if (!total) return "";
   const node = (c) => {
     const kids = (c.children || []).filter((k) => !k.deleted || (k.children || []).length);
     const name = c.deleted ? "—" : esc(c.name || "");
@@ -378,7 +377,7 @@ function importedHtml(R, list) {
     return `<div class="msg"><details open><summary class="meta"><b>${name}</b> · ${fmtDate(new Date(c.date), R.L)}</summary><p>${body}</p>${kids.length ? `<div class="kids">${kids.map(node).join("")}</div>` : ""}</details></div>`;
   };
   const top = list.filter((c) => !c.deleted || (c.children || []).length);
-  return `<!-- sbc ok -->` + `<details class="sbc" open><summary><b>${R.L.fromSubstack} (${total})</b></summary>${top.map(node).join("")}</details>`;
+  return `<details class="sbc" open><summary><b>${R.L.fromSubstack} (${total})</b></summary>${top.map(node).join("")}</details>`;
 }
 
 function announcementsHtml(R) {
@@ -515,7 +514,7 @@ async function postBody(R, post, env, url, ctx) {
   const content = await cleanContent(post.html);
   const rows = await getMessages(env, `p:${post.slug}`);
   const meta = await getMeta(post.slug, ctx);
-  const imported = importedHtml(R, await getSubComments(meta.id, ctx));
+  const imported = importedHtml(R, await getSubComments(meta.id, post.slug, ctx));
   const comments = commentsHtml(R, `p:${post.slug}`, rows, `/p/${post.slug}`, url.searchParams.get("e"), imported);
   const tg = tagsFor(post.slug, meta.tags);
   const tagLine = (tg.autores.length || tg.idiomas.length || tg.temas.length)
